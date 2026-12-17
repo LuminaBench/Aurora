@@ -1,9 +1,10 @@
 import { PagePreview, PageTitle, Film } from "./pages";
 import { Home } from "./home";
 import { Commands } from "./shell";
-import { Skills, Recovery, Inspector } from "./actions";
+import { Recovery, Inspector } from "./actions";
+import { Watermark } from "./watermark";
 import { Connection } from "./connection";
-import { Command, Sparkles, Search, Contrast, Save } from "lucide-react";
+import { Command, Stamp, Search, Contrast, Save } from "lucide-react";
 import { useState, useRef, useEffect, useLayoutEffect } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -57,7 +58,7 @@ const tabs = {
   Draw: PenLine,
   Charts: ChartColumn,
   Layers,
-  Skills: Sparkles,
+  Watermark: Stamp,
 };
 function Studio() {
   const canvas = useRef<HTMLCanvasElement>(null),
@@ -276,7 +277,6 @@ function Studio() {
           case "o":
             ed.addShape(
               k === "l" ? "Line" : k === "o" ? "Circle" : "Rectangle",
-              "#9274ff",
             );
             break;
           case "arrowright":
@@ -659,8 +659,8 @@ function Studio() {
                   />
                 </div>
                 <div className="stack panel" key={panel}>
-                  {panel === "Skills" ? (
-                    <Skills ed={ed} />
+                  {panel === "Watermark" ? (
+                    <Watermark ed={ed} />
                   ) : (
                     <Panel {...{ ed, panel, newDesign, upload }} />
                   )}

@@ -1,3 +1,4 @@
+import chartCategories from "../src/chart-types.json" with { type: "json" };
 import { createServer } from "node:http";
 import { readFile, readdir } from "node:fs/promises";
 import { extname, join } from "node:path";
@@ -35,7 +36,7 @@ const step = z.object({
     "edit",
     "skill",
   ]),
-  id: z.string().max(100).optional().describe("Layer id for edit or skill"),
+  id: z.string().max(100).optional().describe("Layer id for edit"),
   x: pos.optional(),
   y: pos.optional(),
   width: size.optional(),
@@ -48,29 +49,7 @@ const step = z.object({
     .optional()
     .describe("Draw an unfilled rectangle or ellipse"),
   lineWidth: z.number().min(0.1).max(256).optional(),
-  chartKind: z
-    .enum([
-      "Bar",
-      "Row",
-      "Colour bar",
-      "Grouped",
-      "Stacked",
-      "Lollipop",
-      "Line",
-      "Multi-line",
-      "Step",
-      "Pie",
-      "Donut",
-      "Half donut",
-      "Area",
-      "Stacked area",
-      "Multi-area",
-      "Scatter",
-      "Bubble",
-      "Dot plot",
-      "Treemap",
-    ])
-    .optional(),
+  chartKind: z.enum(Object.values(chartCategories).flat()).optional(),
   chartData: z
     .string()
     .max(4000)
@@ -81,7 +60,29 @@ const step = z.object({
   icon: z.string().max(90).optional(),
   font: z.string().max(80).optional(),
   fontSize: z.number().min(6).max(640).optional(),
-  skill: z.string().max(80).optional(),
+  skill: z.literal("Watermark").optional(),
+  tiled: z.boolean().optional().describe("Repeat watermark across the page"),
+  angle: z
+    .number()
+    .min(-90)
+    .max(90)
+    .optional()
+    .describe("Watermark rotation in degrees"),
+  spacing: z
+    .number()
+    .min(2)
+    .max(60)
+    .optional()
+    .describe("Gap between watermarks, as a percentage of the shorter side"),
+  position: z
+    .number()
+    .int()
+    .min(0)
+    .max(8)
+    .optional()
+    .describe(
+      "Single watermark position on a 3×3 grid numbered from top left, row by row",
+    ),
 });
 export function registerLive(server) {
   let http, origin, token, expires, client, files, pending, timeout;
@@ -287,7 +288,7 @@ export function registerLive(server) {
     "propose_edits",
     {
       description:
-        "Preview one batch for manual review. Never applies automatically. Read first. Supported actions are text, rectangle, ellipse, chart (use chartKind, chartData and optional title in text), icon (use search_icons), edit, skill (Watermark uses text, others use id). Pixel coordinates are centres. Check the revision again after human approval.",
+        "Preview one batch for manual review. Never applies automatically. Read first. Supported actions are text, rectangle, ellipse, chart (use chartKind, chartData and optional title in text), icon (use search_icons), edit, skill (Watermark uses text, optional tiled, angle, spacing, position and opacity). Pixel coordinates are centres. Check the revision again after human approval.",
       inputSchema: {
         revision: z.number().int(),
         steps: z.array(step).min(1).max(20),

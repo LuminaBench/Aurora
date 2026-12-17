@@ -36,7 +36,7 @@ export function Commands({
         "Layers",
         "Charts",
         "Properties",
-        "Skills",
+        "Watermark",
       ].map((s) => [
         s,
         () => {
@@ -89,7 +89,7 @@ export function Commands({
       "Layers",
       "Charts",
       "Properties",
-      "Skills",
+      "Watermark",
       "Resize",
       "Select all",
       "Paste in place",

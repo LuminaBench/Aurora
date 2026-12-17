@@ -10,14 +10,15 @@ A free, browser-based canvas for posts, diagrams and print designs. Start with a
 
 Choose a format on Home or use **Custom size** for any dimensions from 16 to 8,192 pixels per side. **All sizes** shows 22 presets including X posts, Instagram posts and stories, presentations, A3, A4, A5 and CVs. Use **Rotate** to swap orientation.
 
-Search 30 editable templates, including decision trees, process maps, planners, posters and a CV. Choosing a template on Home starts a new project at its original size. Inside the editor, a template replaces the current page and fits its dimensions. Undo restores the previous design.
+All sizes and templates start with a white page. Search 30 editable templates, including decision trees, process maps, planners, posters and a CV. Choosing a template on Home starts a new project at its original size. Inside the editor, a template replaces the current page and fits its dimensions. Undo restores the previous design.
 
 - **Pages** are stacked vertically. Use the controls above each page to name, move, lock, duplicate, insert or delete it. The eye excludes a page from multi-page PDFs. Open **Pages** at the bottom to jump between thumbnails or drag them into order.
-- **Elements** includes 224 shapes and 2,198 vector icons. Choose Solid or Hollow before inserting a shape. Select its colour swatch to change the fill, outline weight and line style.
+- **Elements** includes 300 shapes and 2,198 vector icons. Choose **Solid** or **Hollow**, then use the slider beside them for outline width. Browse icons by topic or search the full collection. Adjust the stroke weight before inserting. Shapes and icons start in black.
 - **Text** has 236 bundled font families, mostly for Latin scripts. Double-click to edit text. **Images** supports local files, clipboard paste, cropping, masks and adjustments.
-- **Draw** with pen, pencil, marker, highlighter or calligraphy. Hold **Shift** for a line from the start of the stroke. Use partial erase to split a new stroke or lasso to select several objects.
-- **Charts** offers 19 chart types. Choose a preview or **Start with data**. Paste up to 32 rows into any table cell to replace the table. Use a label column and up to three numeric series, with an optional header. Scatter and bubble plots use numeric coordinates. Select **Update chart** to apply data or style changes.
-- **Resize** scales a page to fit, fills the new dimensions or changes only the canvas. **Skills** includes size variants, watermarking, screenshot framing, design review and custom recipes. Preview [Screenshot on ice](examples/screenshot.json) or [Monochrome proof](examples/monochrome-proof.json) on a selected image. Imported steps come from a fixed list of supported actions.
+- **Draw** starts with black ink. Choose a pen, pencil, marker, highlighter or calligraphy brush. Hold **Shift** for a line from the start of the stroke. Use partial erase to split a new stroke or lasso to select several objects.
+- **Charts** includes 33 chart types with white backgrounds. Choose a preview or **Start with data**. Paste up to 32 rows into a table cell to replace the table. Use a label column and up to three numeric series, with an optional header. Scatter and bubble plots use numeric coordinates. Radar and rose charts take 3–16 rows and radial bars take up to 14. Use **Update chart** to apply changes.
+- **Resize** scales a page to fit, fills the new dimensions or changes only the canvas.
+- **Watermark** accepts text or a local PNG, JPEG or WebP logo. Choose **Single** to place one mark at any of nine positions. Choose **Repeat** for a diagonal pattern, then adjust spacing, angle and staggered rows. Check the preview and apply the mark as an editable layer. **All pages** skips hidden and locked pages. **Export only** downloads a marked PNG or a ZIP of PNGs and leaves the project untouched.
 
 ## Save, copy and export
 
@@ -27,7 +28,7 @@ Click **Copy image** to put a PNG on a compatible clipboard. **Download** offers
 
 Work stays in memory by default. **Local recovery** opts the session into a single browser checkpoint shared across tabs on the same origin. It can be overwritten or deleted. A separate cache holds the app and fonts for offline use after the first complete online visit. Clearing browser data can remove both.
 
-Aurora 3 has one canvas editor. Presentation is a 16∶9 size. Older version 1 and 2 files can open their design pages. Data from retired workspaces can remain embedded when resaving, including private notes and attachments. Keep original backups and share a flattened export when you only want someone to see the finished artwork. Covering sensitive content with an editable layer keeps the original pixels in the project.
+Aurora 3 has one canvas editor. Presentation is a 16∶9 size. Older version 1 and 2 files can open their design pages. Earlier recipes are preserved as inactive data. Data from retired workspaces can remain embedded when resaving, including private notes and attachments. Keep original backups and share a flattened export when you only want someone to see the finished artwork. Covering sensitive content with an editable layer keeps the original pixels in the project.
 
 ## Run locally
 
@@ -58,7 +59,7 @@ The optional MCP server runs locally. The public website works independently. Yo
    Other MCP clients can use `npm run --silent mcp-config`. The optional [Aurora Studio skill](skills/aurora-studio/SKILL.md) can be installed by copying its folder into the Codex skills directory.
 2. Start a fresh client session. Ask Codex to create an editable Aurora poster. File tools can list fonts and create a new file in `Downloads/Aurora`. Open it in either editor.
 3. For live edits, ask Codex to open a local Aurora workspace. Open its one-use link within five minutes. Choose a size or open a saved project, then select **Pair with Codex**. The client can read visible layer details, an image of the page and skill names. It may send this information to its model provider.
-4. Review each proposed edit in Aurora. Discard it or apply it as one undoable change. Proposals support text, editable charts, icons, shapes, layer edits and recipes. Switching pages, returning Home, locking the page or disconnecting ends access. Pairing also expires after 30 minutes.
+4. Review each proposed edit in Aurora. Discard it or apply it as one undoable change. Proposals support text, editable charts, icons, shapes, layer edits and single or repeated text watermarks. Switching pages, returning Home, locking the page or disconnecting ends access. Pairing also expires after 30 minutes.
 
 The local editor needs the server to stay running. Save your work before closing it. Rebuild after updating the checkout and restart the client to load new tools. Remove the Codex registration with `codex mcp remove aurora`.
 

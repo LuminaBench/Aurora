@@ -1,0 +1,49 @@
+{
+  "Bar charts": [
+    "Bar",
+    "Row",
+    "Colour bar",
+    "Grouped",
+    "Stacked",
+    "Lollipop",
+    "Grouped row",
+    "Stacked row",
+    "100% stacked"
+  ],
+  "Line and combination charts": [
+    "Line",
+    "Multi-line",
+    "Step",
+    "Smooth",
+    "Bar & line",
+    "Waterfall"
+  ],
+  "Pie and donut charts": [
+    "Pie",
+    "Donut",
+    "Half donut"
+  ],
+  "Area charts": [
+    "Area",
+    "Stacked area",
+    "Multi-area",
+    "Smooth area",
+    "Range area",
+    "Streamgraph"
+  ],
+  "Scatter and dot charts": [
+    "Scatter",
+    "Bubble",
+    "Dot plot"
+  ],
+  "Radial charts": [
+    "Radar",
+    "Rose",
+    "Radial bars"
+  ],
+  "Proportions": [
+    "Treemap",
+    "Funnel",
+    "Waffle"
+  ]
+}

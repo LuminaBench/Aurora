@@ -31,12 +31,10 @@ export type Layout = (typeof layouts)[number];
 
 // Lay out objects in a 1600-unit design space, then scale to print or social dimensions.
 export function buildLayout(t: Layout) {
-  const [name, , , w, h] = t,
+  const [name, , , w] = t,
     k = w / 1600,
-    H = h / k,
-    ink = "#18262c",
+    ink = "#000000",
     slate = "#506167",
-    paper = "#faf9f5",
     mint = "#c3edcd",
     lilac = "#d4c8ff",
     peach = "#ffbc8d",
@@ -75,13 +73,6 @@ export function buildLayout(t: Layout) {
       }),
       n,
     );
-  }
-  function bg(color: string) {
-    rect(0, 0, 1600, H, color, 0, "Background").set({
-      backdrop: true,
-      selectable: false,
-      evented: false,
-    });
   }
   function text(
     s: string,
@@ -148,7 +139,6 @@ export function buildLayout(t: Layout) {
   const colors = [sky, lilac, peach, mint];
   switch (name) {
     case "Design review":
-      bg("#f5f8ff");
       header("Design review", "WORKFLOW    /    03");
       ["Design", "Editorial", "Production"].forEach((v, i) => {
         const y = 296 + i * 169;
@@ -167,7 +157,6 @@ export function buildLayout(t: Layout) {
       node(1200, 658, 272, "Publish", "#ffdbc7");
       break;
     case "Research map":
-      bg("#fffaf0");
       text("RESEARCH MAP    /    01", 64, 43, 23, 660, slate, 600);
       ["Interviews", "References", "Field notes", "Next steps"].forEach(
         (label, i) => {
@@ -233,7 +222,6 @@ export function buildLayout(t: Layout) {
       );
       break;
     case "The reading room":
-      bg("#ffd7bc");
       text(
         "COMMUNITY BOOK CLUB",
         800,
@@ -295,14 +283,13 @@ export function buildLayout(t: Layout) {
       );
       break;
     case "Run of show":
-      bg("#12292a");
       text(
         "Workshop agenda",
         72,
         42,
         136,
         1420,
-        "#f3f4d6",
+        "#0f3332",
         400,
         "Instrument Serif",
       );
@@ -321,28 +308,27 @@ export function buildLayout(t: Layout) {
           y + 31,
           44,
           257,
-          "#cef48c",
+          "#007556",
           580,
         );
-        text(title, 430, y + 30, 46, 861, "#fff", 540);
+        text(title, 430, y + 30, 46, 861, ink, 540);
         text(
           ["15 min", "30 min", "25 min", "20 min", "10 min"][i],
           1350,
           y + 34,
           36,
           192,
-          "#f3f4d6",
+          "#0f3332",
           500,
         );
       });
       break;
     case "Orbit launch":
-      bg("#172240");
       for (let i = 0; i < 7; i++)
         dot(
           1309,
           451,
-          641 - i * 92,
+          584 - i * 84,
           [
             "#2e4192",
             "#4d64da",
@@ -353,12 +339,11 @@ export function buildLayout(t: Layout) {
             "#fc6b43",
           ][i],
         );
-      text("ORBIT    /    02", 73, 69, 34, 573, "#d1defe", 740);
-      text("See you\nin orbit.", 65, 200, 166, 668, "#ffffff", 650);
-      text("Live on Friday at noon", 74, 754, 47, 682, "#d1defe", 510);
+      text("ORBIT    /    02", 73, 69, 34, 573, "#233788", 740);
+      text("See you\nin orbit.", 65, 200, 161, 628, "#111a44", 650);
+      text("Live on Friday at noon", 74, 754, 47, 682, "#233788", 510);
       break;
     case "Reading list":
-      bg("#fffdf3");
       text(
         "Reading list",
         86,
@@ -375,20 +360,19 @@ export function buildLayout(t: Layout) {
         const y = 573 + i * 155;
         rect(91, y + 99, 1410, 2, "#9babb8");
         rect(98, y + 11, 54, 54, ink, 10, "Checkbox");
-        rect(103, y + 16, 44, 44, "#fffdf3", 6);
+        rect(103, y + 16, 44, 44, "#ffffff", 6);
         if (i === 0)
           text("Frankenstein    /    Mary Shelley", 206, y + 3, 48, 952);
       }
       break;
     case "Winter talks":
-      bg("#173f83");
       text(
         "Winter\nTalks",
         78,
         36,
         384,
         1398,
-        "#fffce5",
+        "#173f83",
         400,
         "Instrument Serif",
       );
@@ -397,25 +381,25 @@ export function buildLayout(t: Layout) {
         add(
           new Rect({
             left: 1065,
-            top: 1240,
-            width: 1250,
+            top: 1320,
+            width: 1060,
             height: 44,
             rx: 17,
             ry: 17,
             angle: (a * 180) / Math.PI,
-            fill: "#cceaff",
+            fill: "#3281de",
           }),
           "Snow ray",
         );
       }
-      dot(1065, 1240, 147, "#fd6c36");
+      dot(1065, 1320, 147, "#fd6c36");
       text(
         "ART    /    SCIENCE    /    CULTURE",
         76,
         1912,
         54,
         1427,
-        "#e2f1ff",
+        "#163769",
         650,
       );
       text(
@@ -424,12 +408,11 @@ export function buildLayout(t: Layout) {
         2048,
         76,
         1454,
-        "#fffce5",
+        "#173f83",
         580,
       );
       break;
     case "Product launch":
-      bg("#fffaf3");
       header("Product launch", "PROCESS FLOW    /    01");
       ["Research", "Design", "Test", "Launch"].forEach((v, i) => {
         const x = 78 + i * 370;
@@ -455,7 +438,6 @@ export function buildLayout(t: Layout) {
       text("Discovery to delivery", 1220, 810, 24, 300);
       break;
     case "Fieldwork":
-      bg("#142d26");
       for (let i = 0; i < 16; i++) {
         const x = 1170 + i * 11,
           y = 452 - i * 4;
@@ -468,18 +450,17 @@ export function buildLayout(t: Layout) {
             angle: -42 + i * 4,
             rx: 260,
             ry: 260,
-            fill: i % 2 ? "#142d26" : "#d6fc85",
+            fill: i % 2 ? "#ffffff" : "#00815f",
           }),
           "Contour",
         );
       }
-      text("STUDIO    /    08", 77, 72, 29, 750, "#d6fc85", 600);
-      text("Fieldwork", 62, 294, 233, 916, "#f4f5e9", 400, "Instrument Serif");
-      text("A guide to urban biodiversity", 80, 593, 42, 799, "#f4f5e9");
-      text("RESEARCH REPORT", 80, 805, 25, 800, "#d6fc85", 650);
+      text("STUDIO    /    08", 77, 72, 29, 750, "#00815f", 600);
+      text("Fieldwork", 62, 294, 218, 793, "#132e28", 400, "Instrument Serif");
+      text("A guide to urban biodiversity", 80, 593, 42, 799, "#132e28");
+      text("RESEARCH REPORT", 80, 805, 25, 800, "#00815f", 650);
       break;
     case "Project timeline":
-      bg("#edf4fc");
       header("Project timeline", "PLANNING    /    Q2");
       rect(78, 295, 1444, 507, "#ffffff", 16);
       ["April", "May", "June"].forEach((s, i) => {
@@ -504,7 +485,6 @@ export function buildLayout(t: Layout) {
       );
       break;
     case "Team structure":
-      bg(paper);
       header("Our team", "ORGANISATION CHART");
       node(615, 278, 370, "Director", mint);
       rect(798, 384, 4, 46, ink);
@@ -524,7 +504,6 @@ export function buildLayout(t: Layout) {
       });
       break;
     case "Decision tree":
-      bg("#f6f1ff");
       header("Ready to publish?", "DECISION TREE");
       node(80, 437, 282, "Draft", lilac);
       arrow(365, 489, 99);
@@ -540,7 +519,6 @@ export function buildLayout(t: Layout) {
       node(1188, 596, 330, "Revise", "#fda7b8");
       break;
     case "Creative cycle":
-      bg("#fffbe9");
       header("Creative process", "WORKFLOW    /    STUDIO");
       ["Discover", "Define", "Develop", "Deliver"].forEach((s, i) => {
         const x = 256 + i * 360;
@@ -555,7 +533,6 @@ export function buildLayout(t: Layout) {
       text("Review and repeat", 800, 793, 27, 750, slate, 520, "Inter", true);
       break;
     case "Weekly planner":
-      bg("#fff8ed");
       text("Weekly planner", 72, 58, 119, 1200, ink, 400, "Instrument Serif");
       text("WEEK OF", 1105, 133, 26, 180, ink, 640);
       rect(1248, 164, 261, 2, ink);
@@ -578,7 +555,6 @@ export function buildLayout(t: Layout) {
       });
       break;
     case "Studio CV":
-      bg("#faf9f6");
       text("Elliot Chen", 98, 94, 190, 1410, ink, 400, "Instrument Serif");
       text("Product designer", 109, 361, 58, 1240, ink, 550);
       rect(110, 519, 1380, 4, ink);
@@ -631,7 +607,6 @@ export function buildLayout(t: Layout) {
       text("London, UK", 1250, 2123, 34, 240);
       break;
     case "Daybreak":
-      bg("#ff5638");
       for (let i = 0; i < 28; i++) {
         const a = (i * Math.PI) / 14;
         add(
@@ -672,7 +647,6 @@ export function buildLayout(t: Layout) {
       );
       break;
     case "Market day":
-      bg("#ffe795");
       text(
         "Market day",
         800,
@@ -724,32 +698,30 @@ export function buildLayout(t: Layout) {
       );
       break;
     case "Quarterly report":
-      bg("#202454");
-      text("Growth\nreport", 83, 110, 172, 762, "#f1f3ff", 690);
+      text("Growth\nreport", 83, 110, 172, 762, "#202454", 690);
       [245, 380, 341, 500, 637].forEach((v, i) =>
         rect(
           818 + i * 145,
           740 - v,
           120,
           v,
-          ["#655ee8", "#887bff", "#ae8dff", "#ffa886", "#e7fc93"][i],
+          ["#655ee8", "#887bff", "#ae8dff", "#ffa886", "#59c495"][i],
           14,
           "Column",
         ),
       );
-      text("Q3   /   BUSINESS REVIEW", 94, 728, 36, 690, "#e7fc93", 650);
+      text("Q3   /   BUSINESS REVIEW", 94, 728, 36, 690, "#4531a9", 650);
       break;
     case "Night shift":
-      bg("#251747");
       for (let i = 0; i < 6; i++)
-        dot(800, 1324, 771 - i * 51, i % 2 ? "#251747" : "#bb97ff");
+        dot(800, 1324, 771 - i * 51, i % 2 ? "#ffffff" : "#8650f2");
       text(
         "Night\nShift",
         800,
         936,
         288,
         826,
-        "#fffde2",
+        "#220e53",
         400,
         "Instrument Serif",
         true,
@@ -760,12 +732,12 @@ export function buildLayout(t: Layout) {
         2400,
         70,
         1390,
-        "#fffde2",
+        "#220e53",
         650,
         "Inter",
         true,
       );
-      text("FRIDAY NIGHT", 800, 231, 54, 1360, "#fffde2", 600, "Inter", true);
+      text("FRIDAY NIGHT", 800, 231, 54, 1360, "#220e53", 600, "Inter", true);
       break;
   }
   return list;

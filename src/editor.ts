@@ -8,7 +8,6 @@ import {
   unpack,
   type Suite,
   type Link,
-  type Step,
 } from "./project";
 import { checkpoint } from "./recovery";
 import { StudioPen, erasePart, lasso, type Ink } from "./ink";
@@ -53,6 +52,7 @@ FabricObject.customProperties = [
   "uid",
   "ink",
   "role",
+  "watermark",
   "sourceRole",
 ];
 Object.assign(InteractiveFabricObject.ownDefaults, {
@@ -92,6 +92,7 @@ export type Layer = FabricObject & {
   uid?: string;
   ink?: Ink;
   role?: string;
+  watermark?: import("./watermark").Mark;
   sourceRole?: string;
   chart?: Chart;
   backdrop?: boolean;
@@ -239,8 +240,7 @@ export class Editor {
   smoothing = 0.55;
   straight = true;
   partial = false;
-  recording = false;
-  recorded: Step[] = [];
+
   pinned: string[] = [];
   recent: string[] = [];
   lastExport?: [string, number, boolean, boolean];
@@ -311,7 +311,7 @@ export class Editor {
   fit = 1;
   manual = false;
   tool = "Select";
-  ink = "#8962ff";
+  ink = "#000000";
   thickness = 10;
   brush = "Pen";
   guides: { x?: number; y?: number } = {};
@@ -784,7 +784,6 @@ export class Editor {
     fill?: string,
   ) {
     const light =
-      this.items.some((o) => o.backdrop && o.visible) ||
       new Color(
         typeof this.c.backgroundColor === "string"
           ? this.c.backgroundColor
@@ -802,18 +801,18 @@ export class Editor {
         Math.max(this.w * 0.32, str.length * size * 0.65),
       ),
       textAlign: "center",
-      fill: fill || (light ? "#ffffff" : "#151521"),
+      fill: fill || (light ? "#ffffff" : "#000000"),
     });
     this.insert(t);
     t.enterEditing();
     t.selectAll();
     this.c.requestRenderAll();
   }
-  addSymbol(id: string, d: string, color: string) {
+  addSymbol(id: string, d: string, color = "#000000", weight = 1.8) {
     const p = new Path(d, {
       fill: null,
       stroke: color,
-      strokeWidth: 1.8,
+      strokeWidth: weight,
       strokeLineCap: "round",
       strokeLineJoin: "round",
     });
@@ -821,7 +820,7 @@ export class Editor {
     p.scale((Math.min(this.w, this.h) * 0.23) / Math.max(p.width, p.height, 1));
     this.insert(p);
   }
-  addShape(id: string, color: string, hollow = false, weight = 4) {
+  addShape(id: string, color = "#000000", hollow = false, weight = 4) {
     const o = shape(id, color, Math.min(this.w, this.h) * 0.29);
     if (hollow)
       o.set({

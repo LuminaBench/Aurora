@@ -174,3 +174,118 @@ const symbols = {
 };
 for (const [name, path] of Object.entries(symbols))
   add("Flowchart", name, path);
+
+// Geometry is shared by the element grid, image masks and exported paths.
+const collections: Record<string, Record<string, string>> = {
+  Geometry: {
+    "Right triangle": "M5 4V96H97Z",
+    Corner: "M5 5H95V30H30V95H5Z",
+    "Cut corners": "M0 25 25 0H100V75L75 100H0Z",
+    "Quarter circle": "M0 0A100 100 0 0 1 100 100H0Z",
+    "Half pill": "M0 15H65A35 35 0 0 1 65 85H0Z",
+    Leaf: "M3 97Q-8 0 97 3Q108 100 3 97Z",
+    Shield: "M50 1Q72 14 96 14V49Q96 78 50 100Q4 78 4 49V14Q28 14 50 1Z",
+    Kite: "M50 0L92 35L50 100L8 35Z",
+    "Pie slice": "M50 50V1A49 49 0 0 1 99 50Z",
+    "Three quarters": "M50 50H99A49 49 0 1 1 50 1Z",
+    "Diamond cut": "M1 33L23 9H77L99 33L50 92Z",
+    "Concave square": "M0 0Q50 25 100 0Q75 50 100 100Q50 75 0 100Q25 50 0 0Z",
+    Infinity:
+      "M50 37C-7 -33 -17 132 50 63C117 132 107 -33 50 37ZM39 50C1 95 1 5 39 50ZM61 50C99 5 99 95 61 50Z",
+    Ring: "M50 1A49 49 0 1 1 50 99A49 49 0 1 1 50 1ZM50 17A33 33 0 1 0 50 83A33 33 0 1 0 50 17Z",
+    Hourglass: "M5 4H95L58 50L95 96H5L42 50Z",
+    "Bow tie": "M2 9L50 40L98 9V91L50 60L2 91Z",
+  },
+  Connectors: {
+    "Left arrow": "M100 34H45V9L0 50 45 91V66H100Z",
+    "Down arrow": "M33 0V55H5L50 100 95 55H67V0Z",
+    "Diagonal arrow": "M28 7H93V72L73 52L26 99L1 74L48 27Z",
+    "Split arrow": "M43 100V42H24V62L0 35L24 8V28H76V8L100 35L76 62V42H57V100Z",
+    "Elbow arrow": "M4 12H20V61H70V42L99 69L70 96V77H4Z",
+    "Return arrow":
+      "M0 29L29 3V21H65A32 32 0 0 1 65 85H25V69H65A16 16 0 0 0 65 37H29V55Z",
+    "Curved arrow": "M2 93Q4 17 66 18V0L99 28L66 56V38Q21 35 2 93Z",
+    "Double block arrow": "M0 50L28 20V36H72V20L100 50 72 80V64H28V80Z",
+    "Connector dots":
+      "M0 50A10 10 0 0 1 20 48H80A10 10 0 1 1 80 52H20A10 10 0 0 1 0 50Z",
+    "Dimension line": "M0 30H5V48H95V30H100V70H95V52H5V70H0Z",
+    "Long dash": "M0 47H42V53H0ZM58 47H100V53H58Z",
+    Zigzag:
+      "M0 65L17 31L34 59L50 31L66 59L83 31L100 65L94 69L83 46L66 74L50 46L34 74L17 46L6 69Z",
+  },
+  "Labels & callouts": {
+    "Rounded speech":
+      "M18 8H82Q99 8 99 25V60Q99 77 82 77H54L32 95V77H18Q1 77 1 60V25Q1 8 18 8Z",
+    "Speech right": "M0 10H100V76H85L90 98L60 76H0Z",
+    Caption: "M0 13H100V73H63L50 91L37 73H0Z",
+    Pin: "M50 100Q14 61 14 38A36 36 0 1 1 86 38Q86 61 50 100ZM50 22A16 16 0 1 0 50 54A16 16 0 1 0 50 22Z",
+    Ticket: "M0 20H100V39A11 11 0 0 0 100 61V80H0V61A11 11 0 0 0 0 39Z",
+    "Ribbon label": "M0 22H100L82 50L100 78H0L18 50Z",
+    "Price tag": "M1 50L30 17H99V83H30ZM16 50A6 6 0 1 0 28 50A6 6 0 1 0 16 50Z",
+    Pennant: "M10 0L95 50L10 100Z",
+    "Notched label":
+      "M15 14H85Q85 29 100 29V71Q85 71 85 86H15Q15 71 0 71V29Q15 29 15 14Z",
+    "Bookmark pointed": "M15 1H85V68L50 99L15 68Z",
+    Crown: "M0 18L26 48L50 8L74 48L100 18L86 86H14Z",
+    Rosette:
+      "M27 57L12 98L34 89L47 99L55 66L65 99L78 89L93 98L76 57A39 39 0 1 0 27 57Z",
+  },
+  "Maths & notation": {
+    Equals: "M8 29H92V43H8ZM8 57H92V71H8Z",
+    "Not equal":
+      "M6 27H54L72 4L84 13L73 27H94V42H62L50 58H94V73H39L23 96L11 87L20 73H6V58H31L43 42H6Z",
+    Division:
+      "M4 43H96V57H4ZM39 20A11 11 0 1 1 61 20A11 11 0 1 1 39 20ZM39 80A11 11 0 1 1 61 80A11 11 0 1 1 39 80Z",
+    "Plus minus": "M42 4H58V30H86V45H58V71H42V45H14V30H42ZM14 80H86V95H14Z",
+    "Square root": "M0 54H23L36 80L53 5H100V14H61L42 98H30L17 63H0Z",
+    Sum: "M12 4H88V26H78V16H35L66 50L35 84H78V74H88V96H12V84L46 50L12 16Z",
+    Integral: "M74 3Q43 -6 43 25V75Q43 94 25 85V97Q57 106 57 75V25Q57 6 74 15Z",
+    Pi: "M7 17H93V31H77V74Q77 82 91 78V90Q62 98 62 74V31H39L32 91H17L24 31H7Z",
+  },
+};
+for (const [group, entries] of Object.entries(collections))
+  for (const [key, d] of Object.entries(entries)) add(group, key, d);
+for (const count of [4, 6, 8, 10]) {
+  add(
+    "Connectors",
+    "Dotted line " + count,
+    Array.from({ length: count }, (_, i) => {
+      const r = 30 / count,
+        x = ((i + 0.5) * 100) / count;
+      return (
+        "M" +
+        (x - r) +
+        " 50a" +
+        r +
+        " " +
+        r +
+        " 0 1 1 " +
+        2 * r +
+        " 0a" +
+        r +
+        " " +
+        r +
+        " 0 1 1 " +
+        -2 * r +
+        " 0Z"
+      );
+    }).join(""),
+  );
+}
+for (const n of [3, 4, 5, 6, 8, 10, 12, 16]) {
+  add(
+    "Badges & ornaments",
+    "Petals " + n,
+    polar((a) => 40 + 9 * Math.cos(n * (a + Math.PI / 2)), 256),
+  );
+  add(
+    "Badges & ornaments",
+    "Pinwheel " + n,
+    polar((a) => 28 + 21 * (((a / tau) * n + 100) % 1), n * 24),
+  );
+  add(
+    "Badges & ornaments",
+    "Scallop " + n,
+    polar((a) => 34 + 15 * Math.abs(Math.sin((n * a) / 2)), n * 28),
+  );
+}

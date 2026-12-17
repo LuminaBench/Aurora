@@ -57,7 +57,7 @@ export function label(
     strokeWidth: 0,
   });
 }
-const cream = "#fff8ea";
+const heroInk = "#16142e";
 const originals = [
   [
     "Flux",
@@ -83,7 +83,7 @@ const originals = [
     "Bloom",
     "Shrikhand",
     267,
-    "#fff1b9",
+    "#ffffff",
     "THE FLOWER MARKET",
   ],
   [
@@ -92,7 +92,7 @@ const originals = [
     "ORBIT",
     "Space Grotesk",
     310,
-    "#ffffff",
+    "#160d32",
     "LIVE  •  IN CONCERT",
   ],
   [
@@ -113,7 +113,7 @@ const originals = [
     "#151029",
     "C R E A T I V E   S T U D I O",
   ],
-  ["Alpine", "Poster", "Alpine", "Bodoni Moda", 290, cream, "A FIELD GUIDE"],
+  ["Alpine", "Poster", "Alpine", "Bodoni Moda", 290, heroInk, "A FIELD GUIDE"],
   [
     "Forma",
     "Social",
@@ -123,7 +123,7 @@ const originals = [
     "#101425",
     "STUDIO COLLECTION",
   ],
-  ["Sunday", "Music", "Sunday", "Lobster", 345, "#fff6d4", "GARDEN SESSIONS"],
+  ["Sunday", "Music", "Sunday", "Lobster", 345, "#962c08", "GARDEN SESSIONS"],
   [
     "Mono",
     "Poster",
@@ -139,7 +139,7 @@ const originals = [
     "Afterglow",
     "Instrument Serif",
     288,
-    cream,
+    heroInk,
     "AMBIENT SESSIONS",
   ],
 ] as const;
@@ -179,29 +179,29 @@ export async function compose(t: Template) {
     top: 450,
     selectable: false,
     evented: false,
-    name: "Backdrop",
-    backdrop: true,
+    name: "Illustration",
   });
   const hero = ["Afterglow", "Alpine"].includes(id),
     left = ["Flux", "Mono"].includes(id);
-  const x = left ? 416 : 800;
+  const x = left ? 416 : hero ? 394 : 800;
   const heading = label(
     title,
     font,
     size,
     x,
-    hero ? 334 : id === "Solstice" ? 240 : id === "Tide" ? 343 : 450,
+    hero ? 410 : id === "Solstice" ? 240 : id === "Tide" ? 343 : 450,
     color,
     -32,
   );
   if (left) heading.scaleToWidth(639);
+  if (hero) heading.scaleToWidth(675);
   const sub = label(
     caption,
     "Inter",
     hero ? 23 : 31,
     x,
     hero
-      ? 532
+      ? 584
       : left
         ? 772
         : id === "Tide"
@@ -217,18 +217,18 @@ export async function compose(t: Template) {
   if (hero) {
     const spark = new Path(
       "M0 -40 Q2 -4 32 0 Q2 4 0 40 Q-2 4 -32 0 Q-2 -4 0 -40 M33 -31 Q34 -20 43 -19 Q34 -18 33 -7 Q32 -18 23 -19 Q32 -20 33 -31",
-      { fill: cream, left: 800, top: 128, strokeWidth: 0 },
+      { fill: heroInk, left: x, top: 236, strokeWidth: 0 },
     );
     objects.push(
       spark,
-      ...[505, 1095].map(
+      ...[100, 688].map(
         (left) =>
           new Rect({
             left,
-            top: 532,
+            top: 584,
             width: 102,
             height: 1.6,
-            fill: cream,
+            fill: heroInk,
             strokeWidth: 0,
           }),
       ),
@@ -245,6 +245,7 @@ export async function preview(t: Template) {
     enableRetinaScaling: false,
     renderOnAddRemove: false,
   });
+  sc.backgroundColor = "#ffffff";
   sc.setZoom(ratio);
   sc.add(...(await compose(t)));
   sc.renderAll();
@@ -322,7 +323,7 @@ export function shape(name: string, fill: string, width: number) {
   return path;
 }
 export const palette = [
-  "#16161d",
+  "#000000",
   "#ffffff",
   "#9da0a8",
   "#ff455e",

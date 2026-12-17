@@ -167,16 +167,20 @@ export function artwork(id: string) {
   switch (id) {
     case "Afterglow":
     case "Alpine":
+      c.save();
+      c.beginPath();
+      c.arc(1180, 450, 365, 0, 2 * Math.PI);
+      c.clip();
+      c.translate(380, 0);
       dusk(c, id === "Alpine");
+      c.restore();
       break;
     case "Flux":
     case "Mono":
-      c.fillStyle = id === "Flux" ? "#ceff45" : "#deddd7";
-      c.fillRect(0, 0, 1600, 900);
       c.save();
       c.translate(390, 0);
       c.scale(0.8, 1);
-      c.strokeStyle = "#131313";
+      c.strokeStyle = id === "Flux" ? "#214ff2" : "#131313";
       c.lineWidth = 12;
       for (let i = 0; i < 65; i++) {
         c.beginPath();
@@ -194,19 +198,15 @@ export function artwork(id: string) {
       c.restore();
       break;
     case "Solstice":
-      c.fillStyle = gradient(c, 900, ["#ffd8b4", "#fff3c5"]);
-      c.fillRect(0, 0, 1600, 900);
       c.fillStyle = "#f94a20";
       ellipse(c, 800, 588, 290);
       for (let i = 0; i < 20; i++) {
-        c.fillStyle = "#ffe9c1";
+        c.fillStyle = "#ffffff";
         c.fillRect(0, 585 + i * 17, 1600, 4 + i * 0.78);
       }
       break;
     case "Bloom":
     case "Forma":
-      c.fillStyle = id === "Bloom" ? "#fbbace" : "#1835ed";
-      c.fillRect(0, 0, 1600, 900);
       c.fillStyle = id === "Bloom" ? "#fc3b13" : "#b9e6ff";
       for (let i = 0; i < 12; i++) {
         let a = (i * Math.PI) / 6;
@@ -222,8 +222,6 @@ export function artwork(id: string) {
       ellipse(c, 800, 450, 300);
       break;
     case "Orbit":
-      c.fillStyle = "#09090c";
-      c.fillRect(0, 0, 1600, 900);
       for (let i = 0; i < 40; i++) {
         c.strokeStyle = "hsl(" + (220 + i * 3) + ",100%,75%)";
         c.lineWidth = 4;
@@ -241,10 +239,8 @@ export function artwork(id: string) {
       }
       break;
     case "Tide":
-      c.fillStyle = "#faf2ce";
-      c.fillRect(0, 0, 1600, 900);
       for (let j = 0; j < 8; j++) {
-        c.fillStyle = j % 2 ? "#faf2ce" : "#1853ce";
+        c.fillStyle = j % 2 ? "#ffffff" : "#1853ce";
         c.beginPath();
         c.moveTo(0, 900);
         for (let i = 0; i <= 1600; i++)
@@ -258,17 +254,23 @@ export function artwork(id: string) {
         colors = gold
           ? ["#f76112", "#ffb637", "#fff27f", "#ffeeea"]
           : ["#3754fa", "#de70ff", "#ff90aa", "#fff2ab"];
+      c.beginPath();
+      c.ellipse(800, 433, 640, 275, -0.2, 0, Math.PI * 2);
+      c.clip();
       c.fillStyle = colors[0];
       c.fillRect(0, 0, 1600, 900);
       for (let i = 0; i < 13; i++)
         glow(c, rand() * 1600, rand() * 900, 200 + rand() * 640, colors[i % 4]);
     }
   }
+  if (!["Alpine", "Afterglow", "Sunday", "Haze"].includes(id))
+    return el.toDataURL();
   const d = c.getImageData(0, 0, 1600, 900);
   for (let i = 0; i < d.data.length; i += 4) {
+    if (!d.data[i + 3]) continue;
     const n = (rand() - 0.5) * (id === "Afterglow" ? 17 : 26);
     for (let j = 0; j < 3; j++) d.data[i + j] += n;
   }
   c.putImageData(d, 0, 0);
-  return el.toDataURL("image/jpeg", 0.94);
+  return el.toDataURL();
 }

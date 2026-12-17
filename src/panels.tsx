@@ -51,10 +51,52 @@ function Templates({ ed, newDesign }: { ed: Editor; newDesign: () => void }) {
     </>
   );
 }
+const iconTopics: Record<string, string[]> = {
+  Popular:
+    "heart star check circle-check arrow-right sparkles download camera image mail phone map-pin globe search menu user settings calendar clock house bookmark sun moon pen bell shopping-cart message-circle play music link lock share-2".split(
+      " ",
+    ),
+  Arrows: "arrow chevron move corner undo redo turn".split(" "),
+  Media:
+    "image film camera play pause music volume mic audio video monitor headphones podcast radio".split(
+      " ",
+    ),
+  Work: "briefcase chart hand-coins wallet folder file notebook presentation calendar clipboard book building bank receipt".split(
+    " ",
+  ),
+  Nature:
+    "tree cloud sun moon leaf flower mountain sprout wind snow bird fish cat rabbit paw rain waves".split(
+      " ",
+    ),
+  Social:
+    "users user smile message mail phone share send heart thumb bell at-sign contact hashtag".split(
+      " ",
+    ),
+};
+const shapeNames = Object.keys(shapes);
+const shapeGroups = Object.entries({
+  "Basic shapes": shapeNames.slice(0, 8),
+  "Lines & arrows": [...shapeNames.slice(8, 12), ...shapeNames.slice(24, 28)],
+  Geometry: motifGroups.Geometry,
+  Connectors: motifGroups.Connectors,
+  "Labels & callouts": motifGroups["Labels & callouts"],
+  Flowchart: motifGroups.Flowchart,
+  "Symbols & frames": [
+    ...shapeNames.slice(12, 24),
+    ...shapeNames.slice(28, 32),
+  ],
+  "Stars & bursts": shapeNames
+    .slice(32)
+    .filter((k) => /^(Star|Burst) /.test(k)),
+  Polygons: shapeNames.slice(32).filter((k) => k.startsWith("Polygon")),
+  ...motifGroups,
+});
 let symbols: Record<string, string> = {};
 function Elements({ ed }: Props) {
   const [style, Style] = useState("Solid"),
     [weight, W] = useState(4),
+    [iconWeight, IconWeight] = useState(1.8),
+    [topic, Topic] = useState("Popular"),
     hollow = style === "Hollow";
   const [mode, M] = useState("Shapes"),
     [limit, N] = useState(80);
@@ -70,56 +112,128 @@ function Elements({ ed }: Props) {
   }, []);
 
   const [q, set] = useState(""),
-    [color, C] = useState("#9274ff");
-  const matches = Object.keys(symbols).filter((id) =>
-    id.includes(q.toLowerCase().trim().replaceAll(" ", "-")),
-  );
+    [color, C] = useState("#000000");
+  const search = q.toLowerCase().trim();
+  const query = search.replace(/\s+/g, "-");
+  const groups = shapeGroups
+    .map(([group, names]) => ({
+      group,
+      list: names.filter((name) =>
+        (group + " " + name).toLowerCase().includes(search),
+      ),
+    }))
+    .filter((g) => g.list.length);
+  const ids = Object.keys(symbols);
+  const matches =
+    mode !== "Icons"
+      ? []
+      : query
+        ? ids
+            .filter((id) => id.includes(query))
+            .sort(
+              (a, b) =>
+                Number(b.startsWith(query)) - Number(a.startsWith(query)) ||
+                a.length - b.length,
+            )
+        : topic === "Popular"
+          ? iconTopics.Popular.filter((id) => symbols[id])
+          : topic === "All"
+            ? ids
+            : ids.filter((id) =>
+                iconTopics[topic].some(
+                  (word) => id.split("-").includes(word) || id.startsWith(word),
+                ),
+              );
+  const icons = mode === "Icons";
+  const top = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const panel = top.current?.closest(".panel");
+    if (panel) panel.scrollTop = 0;
+  }, [mode, q, topic]);
   return (
     <>
-      <Options
-        items={["Shapes", "Icons"]}
-        value={mode}
-        set={(s) => {
-          M(s);
-          set("");
-          N(80);
-        }}
-      />
-      <SearchBox
-        {...{ q, set }}
-        placeholder={
-          mode === "Shapes"
-            ? "Search shapes and lines"
-            : "Search " +
-              Object.keys(symbols).length.toLocaleString() +
-              " icons"
-        }
-      />
-      <div className="row">
-        {mode === "Shapes" ? (
-          <div className="grow">
+      <div className="elementTools" ref={top}>
+        <Options
+          items={["Shapes", "Icons"]}
+          value={mode}
+          set={(s) => {
+            M(s);
+            set("");
+            N(80);
+          }}
+        />
+        <SearchBox
+          {...{ q, set }}
+          placeholder={
+            mode === "Shapes"
+              ? "Search shapes and lines"
+              : "Search " +
+                Object.keys(symbols).length.toLocaleString() +
+                " icons"
+          }
+        />
+        <div className="insertStyle">
+          {icons ? (
+            <b>Stroke weight</b>
+          ) : (
             <Options items={["Solid", "Hollow"]} value={style} set={Style} />
-          </div>
-        ) : (
-          <b>Insert colour</b>
-        )}
-        <span className="grow" />
-        <Swatch color={color} set={C} />
+          )}
+          <label
+            className="inlineWeight"
+            title={
+              icons
+                ? "Icon weight"
+                : hollow
+                  ? "Outline width"
+                  : "Choose Hollow to change width"
+            }
+          >
+            <input
+              aria-label={icons ? "Icon weight" : "Outline width"}
+              type="range"
+              min={icons ? 0.75 : 1}
+              max={icons ? 3.5 : 16}
+              step={icons ? 0.05 : 1}
+              disabled={!icons && !hollow}
+              value={icons ? iconWeight : weight}
+              onChange={(e) =>
+                icons ? IconWeight(+e.target.value) : W(+e.target.value)
+              }
+            />
+            <span>{icons ? iconWeight : hollow ? weight : "—"}</span>
+          </label>
+          <Swatch title="Insert colour" color={color} set={C} />
+        </div>
       </div>
-      {mode === "Shapes" && hollow && (
-        <Slider title="Outline width" min={1} max={16} value={weight} set={W} />
-      )}
-      {mode === "Icons" ? (
+      {icons ? (
         <>
+          {!query && (
+            <div className="filters iconFilters">
+              {[...Object.keys(iconTopics), "All"].map((label) => (
+                <button
+                  key={label}
+                  aria-pressed={topic === label}
+                  className={topic === label ? "chosen" : ""}
+                  onClick={() => {
+                    Topic(label);
+                    N(80);
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
           <div className="shapes">
             {matches.slice(0, limit).map((id) => (
               <button
                 title={id}
                 key={id}
-                onClick={() => ed.addSymbol(id, symbols[id], color)}
+                onClick={() => ed.addSymbol(id, symbols[id], color, iconWeight)}
               >
                 <svg
                   viewBox="-2 -2 28 28"
+                  strokeWidth={iconWeight}
                   fill="none"
                   stroke="currentColor"
                   strokeLinecap="round"
@@ -145,54 +259,33 @@ function Elements({ ed }: Props) {
           </p>
         </>
       ) : (
-        Object.entries({
-          "Basic shapes": Object.keys(shapes).slice(0, 8),
-          "Lines & arrows": [
-            ...Object.keys(shapes).slice(8, 12),
-            ...Object.keys(shapes).slice(24, 28),
-          ],
-          "Symbols & frames": [
-            ...Object.keys(shapes).slice(12, 24),
-            ...Object.keys(shapes).slice(28, 32),
-          ],
-          "Stars & bursts": Object.keys(shapes)
-            .slice(32)
-            .filter((k) => /^(Star|Burst) /.test(k)),
-          Polygons: Object.keys(shapes)
-            .slice(32)
-            .filter((k) => k.startsWith("Polygon")),
-          ...motifGroups,
-        }).map(([group, names]) => {
-          const list = names.filter((n) =>
-            (group + " " + n).toLowerCase().includes(q.toLowerCase()),
-          );
-          return (
-            !!list.length && (
-              <div key={group}>
-                <h3>{group}</h3>
-                <div className="shapes">
-                  {list.map((n) => (
-                    <button
-                      key={n}
-                      title={n}
-                      onClick={() => ed.addShape(n, color, hollow, weight)}
-                    >
-                      <svg viewBox="-8 -8 116 116">
-                        <path
-                          d={shapes[n]}
-                          fill={hollow ? "none" : "currentColor"}
-                          stroke={hollow ? "currentColor" : "none"}
-                          strokeWidth={weight}
-                          strokeLinejoin="round"
-                        />
-                      </svg>
-                    </button>
-                  ))}
-                </div>
+        <>
+          {!groups.length && <p>No shapes match that search.</p>}
+          {groups.map(({ group, list }) => (
+            <div key={group}>
+              <h3>{group}</h3>
+              <div className="shapes">
+                {list.map((n) => (
+                  <button
+                    key={n}
+                    title={n}
+                    onClick={() => ed.addShape(n, color, hollow, weight)}
+                  >
+                    <svg viewBox="-8 -8 116 116">
+                      <path
+                        d={shapes[n]}
+                        fill={hollow ? "none" : "currentColor"}
+                        stroke={hollow ? "currentColor" : "none"}
+                        strokeWidth={weight}
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  </button>
+                ))}
               </div>
-            )
-          );
-        })
+            </div>
+          ))}
+        </>
       )}
     </>
   );

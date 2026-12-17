@@ -984,3 +984,224 @@ header .brand img {
 .film button.moveHere {
   box-shadow: inset 0 0 0 2px var(--accent);
 }
+.insertStyle {
+  display: grid;
+  grid-template-columns: minmax(118px, 1.3fr) minmax(54px, 1fr) 34px;
+  gap: 10px;
+  align-items: center;
+  min-height: 42px;
+}
+.inlineWeight {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.74rem;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+#app .inlineWeight input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  margin: 0;
+  height: 4px;
+  cursor: ew-resize;
+  accent-color: var(--accent);
+}
+.inlineWeight:has(input:disabled) {
+  opacity: 0.42;
+}
+#app .inlineWeight input:disabled {
+  cursor: default;
+}
+.inlineWeight span {
+  width: 2em;
+  text-align: center;
+}
+#app .insertStyle .options button {
+  padding: 0 3px;
+}
+#app .brushes + .slider {
+  margin-top: 4px;
+}
+#app .nib {
+  background: #fff;
+  border: 1px solid var(--line);
+}
+#app .iconFilters {
+  row-gap: 6px;
+}
+#app .iconFilters button {
+  padding-inline: 9px;
+}
+.waterTool {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.markPreview {
+  height: clamp(108px, 17vh, 182px);
+  background: var(--field);
+  display: flex;
+  justify-content: center;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+.markPreview img {
+  display: block;
+  object-fit: contain;
+  width: 100%;
+  height: 100%;
+}
+.logoImport {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  position: relative;
+  flex: none;
+  overflow: hidden;
+}
+.logoImport:hover {
+  background: var(--hover);
+}
+.logoImport input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  width: 100%;
+}
+.logoSample {
+  width: 56px;
+  object-fit: contain;
+  height: 36px;
+  background: white;
+  border-radius: 6px;
+}
+.markPlacement,
+.patternOptions {
+  display: grid;
+  gap: 16px;
+  align-items: center;
+  grid-template-columns: 100px minmax(0, 1fr);
+  min-height: 84px;
+}
+.markPlacement b {
+  display: block;
+  margin-bottom: 9px;
+  font-size: 0.78rem;
+}
+.markPositions {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  background: var(--field);
+  border: 1px solid var(--line);
+  padding: 3px;
+  border-radius: 9px;
+}
+#app .markPositions button {
+  min-height: 24px;
+  min-width: 0;
+  padding: 2px;
+  border-radius: 5px;
+}
+.markPositions i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+#app .markPositions button[aria-pressed="true"] {
+  background: var(--purple);
+  color: white;
+}
+.patternOptions {
+  grid-template-columns: 100%;
+  gap: 10px;
+}
+.markOptions,
+.patternOptions label:not(.slider),
+.markOptions label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.markOptions {
+  gap: 16px;
+}
+.markApply {
+  position: sticky;
+  bottom: 0;
+  background: var(--panel);
+  box-shadow:
+    0 -5px 0 var(--panel),
+    0 14px 0 var(--panel);
+  z-index: 1;
+}
+#app .markApply button {
+  min-height: 39px;
+}
+.waterTool .slider input {
+  min-width: 0;
+  margin-inline: 0;
+  width: 100%;
+}
+
+.inlineWeight {
+  height: 34px;
+}
+.chartCard img {
+  border-radius: 7px;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+#app .chartCard {
+  gap: 7px;
+  padding: 5px 2px 8px;
+}
+#app.light .chartCard img {
+  outline: 1px solid var(--line);
+}
+
+.elementTools {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  background: var(--panel);
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding-bottom: 12px;
+  margin-bottom: -12px;
+  box-shadow: 0 1px var(--line);
+}
+#app .shapes button {
+  scroll-margin-top: 164px;
+}
+.chartCard img {
+  background: white;
+  padding: 5px 4px;
+}
+@media (max-height: 500px) {
+  .elementTools {
+    position: static;
+  }
+}
+.waterTool .logoImport:focus-within {
+  outline: 2px solid var(--accent);
+}
+#app .waterTool input[type="checkbox"] {
+  margin: 0;
+}
+#app .waterTool .markOptions {
+  min-height: 26px;
+}
+#app .waterTool .slider input[type="range"],
+#app .inlineWeight input[type="range"] {
+  border-block: 8px solid transparent;
+  background-clip: padding-box;
+  box-sizing: content-box;
+}

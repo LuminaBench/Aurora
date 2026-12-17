@@ -21,8 +21,8 @@ export function Charts({ ed }: { ed: Editor }) {
   const anchor = useRef<HTMLDivElement>(null);
   useEffect(() => {
     set(current);
-    T("Data");
   }, [current]);
+  useEffect(() => T("Data"), [ed.active?.uid]);
   useEffect(() => {
     const panel = anchor.current?.closest(".panel");
     if (panel) panel.scrollTop = 0;
@@ -265,11 +265,19 @@ export function Charts({ ed }: { ed: Editor }) {
           <p>
             Paste up to 32 rows from a spreadsheet into any cell to replace the
             table.
-            {isXY
-              ? " Use numeric X and Y coordinates."
-              : isMulti
-                ? " Compare up to three series."
-                : ""}
+            {k === "Radar" || k === "Rose"
+              ? " Use 3 to 16 rows."
+              : k === "Waterfall"
+                ? " Use negative numbers for decreases."
+                : k === "Bar & line"
+                  ? " The first series draws bars and the rest draw lines."
+                  : k === "Radial bars"
+                    ? " Use up to 14 rows."
+                    : isXY
+                      ? " Use numeric X and Y coordinates."
+                      : isMulti
+                        ? " Compare up to three series."
+                        : ""}
           </p>
         </>
       ) : (
@@ -309,7 +317,7 @@ export function Charts({ ed }: { ed: Editor }) {
           {!circular(k) && k !== "Treemap" && (
             <>
               {toggle("labels", "Axis labels")}
-              {toggle("grid", "Grid lines")}
+              {!["Rose", "Funnel"].includes(k) && toggle("grid", "Grid lines")}
             </>
           )}
           {(circular(k) || isMulti) && toggle("legend", "Legend")}

@@ -6,9 +6,9 @@ import { Plug } from "lucide-react";
 import { Editor, Layer } from "./editor";
 import { Dialog } from "./controls";
 import { stage } from "./render";
-import { steps, uid } from "./project";
+import { uid } from "./project";
 import { fonts, loadFont } from "./library";
-import { defaultMark, doStep } from "./actions";
+import { defaultMark, stampCanvas } from "./watermark";
 
 function readCapability() {
   const token =
@@ -40,6 +40,10 @@ type Change = {
   font?: string;
   fontSize?: number;
   skill?: string;
+  tiled?: boolean;
+  angle?: number;
+  spacing?: number;
+  position?: number;
 };
 type Proposal = {
   revision: number;
@@ -50,7 +54,7 @@ type Proposal = {
 const scale = (ed: Editor) => Math.min(1, 960 / ed.w, 720 / ed.h);
 function inspect(ed: Editor) {
   const info = { revision: ed.revision, workspace: "Design" };
-  const { recipes } = ed.suite;
+
   const layers = ed.items
     .filter((o) => o.visible)
     .map((o) => ({
@@ -65,10 +69,7 @@ function inspect(ed: Editor) {
     width: ed.w,
     height: ed.h,
     layers,
-    skills: [
-      ...steps,
-      ...recipes.filter((r) => r.steps.length).map((r) => r.name),
-    ],
+    skills: ["Watermark"],
   };
 }
 async function propose(ed: Editor, list: Change[]): Promise<Proposal> {
@@ -94,19 +95,19 @@ async function propose(ed: Editor, list: Change[]): Promise<Proposal> {
         Layer | undefined;
       if (obj && !obj.visible) throw Error("Choose a visible layer");
       if (action === "skill") {
-        const commands = steps.filter((s) => s === skill);
-        const actions = commands.length
-          ? commands
-          : ed.suite.recipes.find((r) => r.name === skill)?.steps;
-        if (!actions?.length) throw Error("Unknown skill");
-        for (const a of actions)
-          await doStep(ed, a, sc, obj, {
-            ...defaultMark,
-            text: text || defaultMark.text,
-            color: color || defaultMark.color,
-            opacity: opacity === undefined ? 70 : opacity * 100,
-          });
-        summary.push(skill + " · " + actions.join(", "));
+        if (skill !== "Watermark") throw Error("Only Watermark is available");
+        await stampCanvas(sc, ed.w, ed.h, {
+          ...defaultMark,
+          text: text || defaultMark.text,
+          color: color || defaultMark.color,
+          opacity:
+            opacity === undefined ? (item.tiled ? 18 : 60) : opacity * 100,
+          tiled: item.tiled ?? false,
+          angle: item.angle ?? (item.tiled ? -30 : 0),
+          spacing: item.spacing ?? 14,
+          position: item.position ?? 8,
+        });
+        summary.push("Watermark · " + (item.tiled ? "Repeat" : "Single"));
         continue;
       }
       if (font) {
@@ -119,7 +120,7 @@ async function propose(ed: Editor, list: Change[]): Promise<Proposal> {
           height,
           left: x ?? ed.w / 2,
           top: y ?? ed.h / 2,
-          fill: color || "#282331",
+          fill: color || "#000000",
           strokeWidth: 0,
         };
         if (action === "text")
@@ -175,7 +176,7 @@ async function propose(ed: Editor, list: Change[]): Promise<Proposal> {
       if (item.hollow && (obj.type === "rect" || obj.type === "ellipse")) {
         obj.set({
           fill: null,
-          stroke: color || "#282331",
+          stroke: color || "#000000",
           strokeWidth: item.lineWidth || 4,
         });
       }

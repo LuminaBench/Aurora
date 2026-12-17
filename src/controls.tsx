@@ -258,6 +258,7 @@ export function Options({
       {items.map((k) => (
         <button
           key={k}
+          aria-pressed={k === value}
           className={k === value ? "picked" : ""}
           onClick={() => set(k)}
         >

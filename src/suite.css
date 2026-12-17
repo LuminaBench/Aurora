@@ -155,9 +155,7 @@ header .cmdBtn {
   width: 100%;
   color: var(--strong);
 }
-.libraryPane,
-.skillItems,
-.stepBtns {
+.libraryPane {
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -179,8 +177,7 @@ header .cmdBtn {
 .libraryPane.scrollable > * {
   flex-shrink: 0;
 }
-.libraryPane.inspector,
-.motionGrid .libraryPane {
+.libraryPane.inspector {
   border-right: none;
   border-left: 1px solid var(--line);
 }
@@ -192,40 +189,6 @@ header .cmdBtn {
   overflow: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-.skillItems,
-.slideList,
-.sectionList {
-  gap: 4px;
-}
-.skillItems button,
-.slideList button,
-.sectionList button {
-  justify-content: start;
-  text-align: left;
-  min-height: 46px;
-  gap: 12px;
-  padding: 10px;
-}
-.skillItems button > svg {
-  color: var(--accent);
-}
-.skillItems button > span,
-.slideList button > span:last-child,
-.sectionList button > span,
-.noteTree span {
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.skillItems small {
-  display: block;
-  font-size: 0.725rem;
-  line-height: 1.4;
-  margin-top: 4px;
-  color: var(--muted);
-  font-weight: 400;
-  white-space: normal;
 }
 .importBtn {
   display: flex;
@@ -239,28 +202,6 @@ header .cmdBtn {
 }
 .importBtn:hover {
   background: var(--hover);
-}
-.stepBtns {
-  flex-flow: row wrap;
-  gap: 6px;
-}
-.stepBtns button {
-  background: var(--hover);
-  min-height: 29px;
-  font-size: 0.75rem;
-}
-.markPreview,
-.linkedImage {
-  display: block;
-  max-width: 100%;
-  max-height: 214px;
-  object-fit: contain;
-  background: var(--field);
-  border-radius: 8px;
-}
-.backBtn {
-  align-self: start;
-  color: var(--muted);
 }
 @media (max-height: 770px) {
   #app nav button {

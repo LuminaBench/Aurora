@@ -275,7 +275,24 @@ function Paint({ ed }: { ed: Editor }) {
       ? fill
       : fill?.toLive && "colorStops" in fill
         ? fill.colorStops[0].color
-        : "#9272ff") || "#000000";
+        : "#000000") || "#000000";
+  const lineStyle = !a?.strokeDashArray
+    ? "Line"
+    : a.strokeLineCap === "round"
+      ? "Dot"
+      : "Dash";
+  function lineProps(width: number, style = lineStyle) {
+    return {
+      strokeWidth: width,
+      strokeDashArray:
+        style === "Line"
+          ? null
+          : style === "Dot"
+            ? [0.01, width * 2.1]
+            : [width * 3, width * 1.5],
+      strokeLineCap: style === "Dot" ? "round" : "butt",
+    };
+  }
   const [end, E] = useState("#ff75ac");
   function apply(value: any) {
     if (a)
@@ -333,9 +350,12 @@ function Paint({ ed }: { ed: Editor }) {
               ed.update({
                 fill: kind === "Hollow" ? null : a.fill || a.stroke || color,
                 stroke: outline
-                  ? a.stroke || (kind === "Both" ? "#16161d" : color)
+                  ? a.stroke || (kind === "Both" ? "#000000" : color)
                   : null,
-                strokeWidth: outline ? a.strokeWidth || 4 : 0,
+                ...lineProps(
+                  outline ? a.strokeWidth || 4 : 0,
+                  outline ? lineStyle : "Line",
+                ),
                 strokeLineJoin: "round",
               });
             }}
@@ -371,9 +391,9 @@ function Paint({ ed }: { ed: Editor }) {
                 Outline
                 <span className="grow" />
                 <Swatch
-                  color={typeof a.stroke === "string" ? a.stroke : "#16161d"}
+                  color={typeof a.stroke === "string" ? a.stroke : "#000000"}
                   set={(stroke) =>
-                    ed.update({ stroke, strokeWidth: a.strokeWidth || 2 })
+                    ed.update({ stroke, ...lineProps(a.strokeWidth || 2) })
                   }
                 />
               </div>
@@ -383,33 +403,22 @@ function Paint({ ed }: { ed: Editor }) {
                 value={a.stroke ? a.strokeWidth : 0}
                 max={32}
                 set={(v) =>
-                  ed.update({ strokeWidth: v, stroke: a.stroke || "#16161d" })
+                  ed.update({
+                    ...lineProps(v, v ? lineStyle : "Line"),
+                    stroke: v ? a.stroke || "#000000" : null,
+                  })
                 }
               />
-              {a.stroke && a.strokeWidth > 0 && (
-                <Options
-                  items={["Line", "Dash", "Dot"]}
-                  value={
-                    a.strokeDashArray
-                      ? a.strokeLineCap === "round"
-                        ? "Dot"
-                        : "Dash"
-                      : "Line"
-                  }
-                  set={(s) => {
-                    const v = a.strokeWidth;
-                    ed.update({
-                      strokeDashArray:
-                        s === "Line"
-                          ? null
-                          : s === "Dot"
-                            ? [0.01, v * 2.1]
-                            : [v * 3, v * 1.5],
-                      strokeLineCap: s === "Dot" ? "round" : "butt",
-                    });
-                  }}
-                />
-              )}
+              <Options
+                items={["Line", "Dash", "Dot"]}
+                value={a.stroke && a.strokeWidth ? lineStyle : ""}
+                set={(style) =>
+                  ed.update({
+                    stroke: a.stroke || "#000000",
+                    ...lineProps(a.strokeWidth || 4, style),
+                  })
+                }
+              />
               {a instanceof Rect && (
                 <Slider
                   title="Corner radius"
@@ -611,17 +620,17 @@ export function Toolbar({
           <Icon
             icon={Square}
             title="Rectangle (R)"
-            onClick={() => ed.addShape("Rectangle", "#9274ff")}
+            onClick={() => ed.addShape("Rectangle")}
           />
           <Icon
             icon={Circle}
             title="Circle (O)"
-            onClick={() => ed.addShape("Circle", "#9274ff")}
+            onClick={() => ed.addShape("Circle")}
           />
           <Icon
             icon={Minus}
             title="Line (L)"
-            onClick={() => ed.addShape("Line", "#9274ff")}
+            onClick={() => ed.addShape("Line")}
           />
           <Icon
             icon={PenLine}

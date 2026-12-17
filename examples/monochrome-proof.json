@@ -1,6 +1,0 @@
-{
-  "version": 1,
-  "name": "Monochrome proof",
-  "author": "Aurora",
-  "steps": ["Greyscale", "Frame", "Watermark"]
-}

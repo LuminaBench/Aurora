@@ -26,11 +26,7 @@ test.afterEach(({ page }) => {
 });
 test("Watermark is editable, removable and undoable", async ({ page: p }) => {
   await start(p);
-  await click(p, "Skills");
-  await p
-    .locator(".skillItems button")
-    .filter({ hasText: "Watermark" })
-    .click();
+  await click(p, "Watermark");
   await p.getByLabel("Watermark text").fill("Proof mark");
   await click(p, "Add watermark");
   await click(p, "Remove from current page");
@@ -69,7 +65,8 @@ test("Live MCP is opt-in, staged, reversible and page scoped", async ({
     await button(p, "Disconnect Codex").waitFor();
     const inspect = async () =>
       JSON.parse((await tool("read_workspace")).content[0].text);
-    const { revision } = await inspect();
+    const { revision, skills } = await inspect();
+    expect(skills).toEqual(["Watermark"]);
     expect(
       (await tool("search_icons", { query: "sparkles" })).content[0].text,
     ).toContain("sparkles");
@@ -150,37 +147,6 @@ test("Erase the middle of a stroke and keep two editable pieces", async ({
   await expect(p.locator(".layer")).toHaveCount(2);
   await click(p, "Undo (⌘Z)");
   await expect(p.locator(".layer")).toHaveCount(1);
-});
-test("Custom recipes require review and reject unknown commands", async ({
-  page: p,
-}) => {
-  await start(p);
-  await click(p, "Skills");
-  await p
-    .locator(".skillItems button")
-    .filter({ hasText: "Custom skills" })
-    .click();
-  const upload = async (steps: string[]) =>
-    p.locator('input[accept=".md,.json"]').setInputFiles({
-      name: "sample.json",
-      mimeType: "application/json",
-      buffer: Buffer.from(
-        JSON.stringify({ steps, name: "Proofing", version: 1 }),
-      ),
-    });
-  await upload(["Run script"]);
-  await expect(p.getByRole("status")).toContainText("Unsupported recipe");
-  await expect(p.locator("dialog")).toHaveCount(0);
-  await upload(["Watermark"]);
-  await click(p, "Add to project");
-  await click(p, "Proofing");
-  await click(p, "Preview");
-  await p.getByAltText("Preview").waitFor();
-  await click(p, "Run");
-  await click(p, "File");
-  const data = JSON.parse((await file(p, "Save project")).toString());
-  expect(data.suite.recipes.length).toBe(1);
-  expect(data.pages[0].json.objects.at(-1).role).toBe("watermark");
 });
 test("Local checkpoint can be restored and deleted", async ({ page: p }) => {
   await start(p);

@@ -1,30 +1,10 @@
 import { z } from "zod";
 export const uid = () => crypto.randomUUID() as string;
 const s = z.string();
-const action = z.enum([
-  "Watermark",
-  "Frame",
-  "Contrast",
-  "Shadow",
-  "Centre",
-  "Round",
-  "Outline",
-  "Duplicate",
-  "Front",
-  "Fit image",
-  "Greyscale",
-  "Redact",
-]);
-export const recipe = z.object({
-  name: s.trim().min(1).max(80),
-  author: s.max(100).default("Local"),
-  steps: z.array(action).max(32),
-  instructions: s.max(16000).optional(),
-  version: z.literal(1),
-});
 const schema = z
   .object({
-    recipes: z.array(recipe),
+    // Preserve recipes in older projects as inert data.
+    recipes: z.array(z.unknown()).default([]),
     fonts: z.record(
       s.regex(/^Custom [a-zA-Z0-9 -]{1,64}$/),
       s.regex(/^data:font\/(woff2?|ttf|otf);base64,[a-zA-Z0-9+/=]+$/),
@@ -33,9 +13,6 @@ const schema = z
   .passthrough();
 export type Suite = z.infer<typeof schema>;
 export type Link = { from: string; stamp: string };
-export type Recipe = z.infer<typeof recipe>;
-export type Step = z.infer<typeof action>;
-export const steps = action.options;
 export function newSuite(): Suite {
   return { recipes: [], fonts: {} };
 }
