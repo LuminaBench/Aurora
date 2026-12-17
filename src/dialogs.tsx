@@ -65,7 +65,8 @@ export function Modals({
                 checked={all}
                 onChange={(e) => A(e.target.checked)}
               />
-              All pages ({ed.pages.length})
+              All pages in this set (
+              {ed.pages.filter((p) => p.deck === ed.page.deck).length})
             </label>
           )}
           <button
@@ -117,13 +118,19 @@ export function Modals({
       ) : modal === "AI connection" ? (
         <>
           <p>
-            Aurora includes a free, optional MCP server for desktop AI clients.
-            It creates editable .aurora files in Downloads/Aurora. Open them
-            from the File menu.
+            Set up Aurora’s local MCP server once. Ask Codex to create an
+            editable project in Downloads/Aurora, or to open a private workspace
+            for live edits.
           </p>
           <p>
-            Download the source, install its dependencies with{" "}
-            <code>npm ci</code> and add the local command to your MCP client.
+            To work live, open the one-use link, select a page, then choose Pair
+            with Codex. Review changes before applying. This public editor stays
+            separate.
+          </p>
+          <p>
+            In a downloaded copy, run <code>npm ci</code> and{" "}
+            <code>npm run build</code>. Register the server command with your
+            client.
           </p>
           <code>node /absolute/path/to/Aurora/mcp/server.mjs</code>
           <a

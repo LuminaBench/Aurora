@@ -1,3 +1,4 @@
+import { motifs } from "./motifs";
 import {
   FabricImage,
   FabricObject,
@@ -14,6 +15,14 @@ import files from "./fonts.json";
 export const fonts: Record<string, string> = files;
 export const families = Object.keys(fonts).sort();
 const loading = new Map<string, Promise<void>>();
+export async function registerFont(name: string, src: string) {
+  if (!name.startsWith("Custom ")) throw Error("Invalid font");
+  const face = await new FontFace(name, "url(" + src + ")").load();
+  document.fonts.add(face);
+  fonts[name] = src;
+  loading.set(name, Promise.resolve());
+  if (!families.includes(name)) families.unshift(name);
+}
 export function loadFont(name: string) {
   if (!fonts[name] || !Object.hasOwn(fonts, name)) return Promise.resolve();
   if (!loading.has(name))
@@ -213,7 +222,16 @@ export async function preview(t: Template) {
   sc.setZoom(0.25);
   sc.add(...(await compose(t)));
   sc.renderAll();
-  const src = sc.getElement().toDataURL("image/jpeg", 0.94);
+  const src = await new Promise<string>((ok, fail) =>
+    sc
+      .getElement()
+      .toBlob(
+        (b) =>
+          b ? ok(URL.createObjectURL(b)) : fail(Error("Preview unavailable")),
+        "image/jpeg",
+        0.94,
+      ),
+  );
   await sc.dispose();
   return src;
 }
@@ -270,6 +288,7 @@ for (const n of [5, 6, 7, 8, 9, 10, 12, 14, 16, 20, 24, 32]) {
       }).join("") + "Z";
   }
 }
+Object.assign(shapes, motifs);
 export function shape(name: string, fill: string, width: number) {
   const path = new Path(shapes[name], { fill, strokeWidth: 0 });
   path.scaleToWidth(width);

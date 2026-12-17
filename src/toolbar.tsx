@@ -1,3 +1,5 @@
+import { filters as imageFilters } from "fabric";
+import { shapes } from "./library";
 import {
   FabricImage,
   Group,
@@ -71,13 +73,36 @@ export function Pop({
         P(null);
     }
     function key(e: KeyboardEvent) {
-      if (e.key === "Escape") P(null);
+      if (e.key === "Escape") {
+        e.stopImmediatePropagation();
+        P(null);
+        ref.current?.focus();
+      }
+      if (
+        ["ArrowUp", "ArrowDown"].includes(e.key) &&
+        menu.current?.querySelector(".fileMenu,.switchList")
+      ) {
+        const btns = Array.from(
+          menu.current.querySelectorAll<HTMLButtonElement>(
+            "button:not(:disabled)",
+          ),
+        );
+        const index = btns.indexOf(document.activeElement as HTMLButtonElement);
+        btns[
+          index === -1 && e.key === "ArrowUp"
+            ? btns.length - 1
+            : (index + (e.key === "ArrowDown" ? 1 : -1) + btns.length) %
+              btns.length
+        ]?.focus();
+        e.preventDefault();
+        e.stopPropagation();
+      }
     }
     window.addEventListener("pointerdown", outside, true);
-    window.addEventListener("keydown", key);
+    window.addEventListener("keydown", key, true);
     return () => {
       window.removeEventListener("pointerdown", outside, true);
-      window.removeEventListener("keydown", key);
+      window.removeEventListener("keydown", key, true);
     };
   }, [pos]);
   return (
@@ -118,6 +143,15 @@ export function Pop({
 function Adjust({ ed, o }: { ed: Editor; o: FabricImage }) {
   const original = o.getOriginalSize();
   const filters = o.filters as any[];
+  const colorKey = filters.find((f) => f.type === "RemoveColor");
+  const [key, K] = useState(colorKey?.color || "#ffffff");
+  function cutout(distance: number, color = key) {
+    o.filters = o.filters.filter((f) => f.type !== "RemoveColor");
+    if (distance)
+      o.filters.push(new imageFilters.RemoveColor({ color, distance }));
+    o.applyFilters();
+    ed.commit();
+  }
   const values = [
     filters[0]?.brightness ?? 0,
     filters[1]?.contrast ?? 0,
@@ -146,6 +180,53 @@ function Adjust({ ed, o }: { ed: Editor; o: FabricImage }) {
           }}
         />
       ))}
+      <label className="row">
+        Mask
+        <select
+          className="grow"
+          aria-label="Image mask"
+          defaultValue={(o.clipPath as any)?.name || ""}
+          onChange={(e) => {
+            const name = e.target.value;
+            if (!name) {
+              ed.update({ clipPath: undefined });
+              return;
+            }
+            const shape = new Path(shapes[name], { strokeWidth: 0 });
+            shape.set({
+              name,
+              scaleX: o.width / shape.width,
+              scaleY: o.height / shape.height,
+            });
+            ed.update({ clipPath: shape });
+          }}
+        >
+          <option value="">None</option>
+          {Object.keys(shapes).map((n) => (
+            <option key={n}>{n}</option>
+          ))}
+        </select>
+      </label>
+      <details>
+        <summary>Remove a solid colour</summary>
+        <div className="row">
+          Colour
+          <Swatch
+            color={key}
+            set={(c) => {
+              K(c);
+              cutout(colorKey?.distance || 0.08, c);
+            }}
+          />
+        </div>
+        <Slider
+          title="Tolerance"
+          min={0}
+          max={65}
+          value={Math.round((colorKey?.distance || 0) * 100)}
+          set={(v) => cutout(v / 100)}
+        />
+      </details>
       <b>Crop edges</b>
       {["Left", "Top", "Right", "Bottom"].map((title, i) => (
         <Slider
@@ -172,7 +253,7 @@ function Adjust({ ed, o }: { ed: Editor; o: FabricImage }) {
         onClick={() => {
           o.filters = [];
           o.applyFilters();
-          ed.update({ ...original, cropX: 0, cropY: 0 });
+          ed.update({ ...original, cropX: 0, cropY: 0, clipPath: undefined });
         }}
       >
         Reset adjustments
@@ -183,7 +264,7 @@ function Adjust({ ed, o }: { ed: Editor; o: FabricImage }) {
 function Paint({ ed }: { ed: Editor }) {
   const a = ed.active;
   const fill = a
-    ? a.brushStroke || a.symbol
+    ? (a.brushStroke && !a.ink) || a.symbol
       ? a.stroke
       : a.fill
     : ed.c.backgroundColor;
@@ -197,7 +278,9 @@ function Paint({ ed }: { ed: Editor }) {
   function apply(value: any) {
     if (a)
       ed.update(
-        a.brushStroke || a.symbol ? { stroke: value } : { fill: value },
+        (a.brushStroke && !a.ink) || a.symbol
+          ? { stroke: value }
+          : { fill: value },
       );
     else {
       ed.items

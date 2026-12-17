@@ -29,7 +29,7 @@ async function save(p: Page) {
 }
 async function open(p: Page, path: string) {
   await p
-    .locator("input[type=file]")
+    .locator("input[accept*=aurora]")
     .last()
     .setInputFiles({
       name: "project.aurora",

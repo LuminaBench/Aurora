@@ -1,4 +1,17 @@
 import {
+  newSuite,
+  parseSuite,
+  uid,
+  pack,
+  unpack,
+  type Mode,
+  type Suite,
+  type Link,
+  type Step,
+} from "./project";
+import { checkpoint } from "./recovery";
+import { StudioPen, erasePart, lasso, type Ink } from "./ink";
+import {
   Path,
   Canvas,
   StaticCanvas,
@@ -9,7 +22,6 @@ import {
   Textbox,
   ActiveSelection,
   Group,
-  PencilBrush,
   Point,
   Color,
   Gradient,
@@ -19,6 +31,7 @@ import {
   filters,
 } from "fabric";
 import {
+  registerFont,
   compose,
   loadFont,
   shape,
@@ -38,6 +51,10 @@ FabricObject.customProperties = [
   "brushStroke",
   "perPixelTargetFind",
   "symbol",
+  "uid",
+  "ink",
+  "role",
+  "sourceRole",
 ];
 Object.assign(InteractiveFabricObject.ownDefaults, {
   cornerStyle: "circle",
@@ -52,16 +69,36 @@ Object.assign(InteractiveFabricObject.ownDefaults, {
 Object.assign(IText.ownDefaults, { objectCaching: false });
 config.enableGLFiltering = false;
 config.NUM_FRACTION_DIGITS = 6;
-type Page = { w: number; h: number; json: any; thumb?: string };
-type State = { pages: Page[]; index: number; title: string };
+export type Page = {
+  id: string;
+  deck?: string;
+  name?: string;
+  speaker?: string;
+  link?: Link;
+  w: number;
+  h: number;
+  json: any;
+  thumb?: string;
+};
+export type State = {
+  suite: Suite;
+  pages: Page[];
+  index: number;
+  title: string;
+};
 export type Layer = FabricObject & {
   name?: string;
+  uid?: string;
+  ink?: Ink;
+  role?: string;
+  sourceRole?: string;
   chart?: Chart;
   backdrop?: boolean;
   brushStroke?: boolean;
   symbol?: boolean;
 };
 const blank = (w = 1600, h = 900): Page => ({
+  id: uid(),
   w,
   h,
   json: { objects: [], background: "#ffffff" },
@@ -73,7 +110,7 @@ export function saveBlob(blob: Blob, name: string) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 30000);
 }
-function dataURL(file: Blob) {
+export function dataURL(file: Blob) {
   return new Promise<string>((ok, fail) => {
     const r = new FileReader();
     r.onload = () => ok(String(r.result));
@@ -86,14 +123,15 @@ function usedFonts(json: any, set = new Set<string>()) {
   json?.objects?.forEach((o: any) => usedFonts(o, set));
   return [...set];
 }
-const preload = (json: any) => Promise.all(usedFonts(json).map(loadFont));
+export const preload = (json: any) =>
+  Promise.all(usedFonts(json).map(loadFont));
 const validSize = (n: number) => Number.isInteger(n) && n >= 16 && n <= 8192;
 function validate(data: any) {
   if (
-    data?.version !== 1 ||
+    ![1, 2].includes(data?.version) ||
     !Array.isArray(data.pages) ||
     !data.pages.length ||
-    data.pages.length > 150 ||
+    data.pages.length > 500 ||
     !data.pages[data.index] ||
     typeof data.title !== "string" ||
     !Number.isInteger(data.index)
@@ -111,7 +149,7 @@ function validate(data: any) {
       throw Error("Invalid page");
   }
   // Reject external media and unsafe keys before handing any file to Fabric.
-  JSON.stringify(data, (key, v) => {
+  JSON.stringify(data.pages, (key, v) => {
     if (
       key === "type" &&
       typeof v === "string" &&
@@ -134,6 +172,8 @@ function validate(data: any) {
         "radial",
         "layoutManager",
         "fit-content",
+        "Grayscale",
+        "RemoveColor",
         "Brightness",
         "Contrast",
         "Saturation",
@@ -185,6 +225,77 @@ function validate(data: any) {
 }
 export class Editor {
   c: Canvas;
+  suite = newSuite();
+  mode: Mode = "Design";
+  projectKey = uid();
+  noteId = "";
+  revision = 0;
+  recovery = false;
+  guidesOn = false;
+  smoothing = 0.55;
+  straight = true;
+  partial = false;
+  recording = false;
+  recorded: Step[] = [];
+  pinned: string[] = [];
+  recent: string[] = [];
+  lastExport?: [string, number, boolean, boolean];
+  private backupTimer = 0;
+  private thumbTimer = 0;
+  private mergeKey = "";
+  private mergeTime = 0;
+  switch(mode: Mode) {
+    this.setTool("Select");
+    this.mode = mode;
+    this.tick();
+  }
+  get drawing() {
+    return this.mode === "Design" || this.mode === "Slides";
+  }
+  mark() {
+    this.dirty = true;
+    this.revision++;
+    clearTimeout(this.backupTimer);
+    if (this.recovery)
+      this.backupTimer = window.setTimeout(
+        () =>
+          checkpoint("save", this.pack()).catch(() =>
+            this.toast("Recovery copy failed. Save a project file."),
+          ),
+        1200,
+      );
+    this.tick();
+  }
+  history(prev: State, key = "") {
+    if (
+      !key ||
+      this.mergeKey !== key ||
+      performance.now() - this.mergeTime > 750
+    )
+      this.undoStack = [...this.undoStack.slice(-79), prev];
+    this.mergeKey = key;
+    this.mergeTime = performance.now();
+    this.redoStack = [];
+    this.mark();
+  }
+  patch(change: Partial<Suite>, key = "") {
+    const before = this.state;
+    this.suite = { ...this.suite, ...change };
+    this.history(before, key);
+  }
+  metadata(change: Partial<Page>, key = "") {
+    const prev = this.state;
+    this.setPage({ ...this.page, ...change });
+    this.history(prev, key);
+  }
+  pack() {
+    return pack({
+      ...this.state,
+      version: 2,
+      mode: this.mode,
+      pages: this.pages.map(({ thumb, ...p }) => p),
+    });
+  }
   pages = [blank()];
   index = 0;
   title = "Afterglow";
@@ -214,6 +325,12 @@ export class Editor {
       backgroundColor: "#ffffff",
       enablePointerEvents: true,
     }));
+    lasso(this);
+    c.on("object:added", ({ target }) => {
+      const o = target as Layer;
+      if (!o.uid || this.items.some((v) => v !== o && v.uid === o.uid))
+        o.uid = uid();
+    });
     c.on("selection:created", () => this.tick());
     c.on("selection:updated", () => this.tick());
     c.on("selection:cleared", () => this.tick());
@@ -268,18 +385,22 @@ export class Editor {
       this.tick();
     });
     let erasing = false;
-    const erase = (target?: FabricObject) => {
+    const erase = (p: Point, target?: FabricObject) => {
       if (target && (target as Layer).brushStroke) {
+        if (this.partial && (target as Layer).ink) {
+          if (erasePart(this, target as Layer, p)) erasing = true;
+          return;
+        }
         c.remove(target);
         erasing = true;
       }
     };
     c.on("mouse:down", (e) => {
-      if (this.tool === "Eraser") erase(e.target);
+      if (this.tool === "Eraser") erase(e.scenePoint, e.target);
     });
     c.on("mouse:move", (e) => {
       if (this.tool === "Eraser" && (e.e as PointerEvent).buttons)
-        erase(e.target);
+        erase(e.scenePoint, e.target);
     });
     c.on("mouse:up", () => {
       this.guides = {};
@@ -292,6 +413,12 @@ export class Editor {
   }
   get page() {
     return this.pages[this.index];
+  }
+  get currentSet() {
+    return this.pages.filter((p) => p.deck === this.page.deck);
+  }
+  get position() {
+    return this.currentSet.indexOf(this.page);
   }
   get w() {
     return this.page.w;
@@ -306,7 +433,12 @@ export class Editor {
     return this.c.getObjects() as Layer[];
   }
   get state(): State {
-    return { index: this.index, pages: this.pages, title: this.title };
+    return {
+      suite: this.suite,
+      index: this.index,
+      pages: this.pages,
+      title: this.title,
+    };
   }
   setPage(page: Page) {
     this.pages = this.pages.map((p, i) => (i === this.index ? page : p));
@@ -343,20 +475,26 @@ export class Editor {
     if (!this.manual) this.view(this.fit, false);
     else this.tick();
   }
-  capture() {
-    const thumb = this.bitmap(
-      Math.min(0.25, 150 / this.w, 110 / this.h),
-    ).toDataURL("image/png");
-    this.setPage({ ...this.page, json: this.c.toObject(), thumb });
+  capture(immediate = true) {
+    clearTimeout(this.thumbTimer);
+    this.setPage({ ...this.page, json: this.c.toObject() });
+    const page = this.page;
+    const refresh = () => {
+      if (this.page !== page) return;
+      const thumb = this.bitmap(
+        Math.min(0.25, 150 / this.w, 110 / this.h),
+      ).toDataURL("image/png");
+      page.thumb = thumb;
+      this.tick();
+    };
+    if (immediate) refresh();
+    else this.thumbTimer = window.setTimeout(refresh, 160);
   }
-  commit(before = this.state) {
+  commit(before = this.state, key = "") {
     if (this.loading) return;
-    this.undoStack = [...this.undoStack.slice(-59), before];
-    this.redoStack = [];
-    this.dirty = true;
     this.c.requestRenderAll();
-    this.capture();
-    this.tick();
+    this.capture(false);
+    this.history(before, key);
   }
   loading = false;
   async restore(s: State, reset = false) {
@@ -364,9 +502,17 @@ export class Editor {
     try {
       const page = s.pages[s.index];
       const resized = reset || this.w !== page.w || this.h !== page.h;
+      if (page.json === this.page.json && !reset) {
+        this.pages = s.pages;
+        this.suite = s.suite;
+        this.index = s.index;
+        this.title = s.title;
+        return;
+      }
       await preload(page.json);
       this.c.discardActiveObject();
       await this.c.loadFromJSON(page.json);
+      this.suite = s.suite;
       this.pages = s.pages;
       this.index = s.index;
       this.title = s.title;
@@ -387,7 +533,8 @@ export class Editor {
     await this.restore(from.at(-1)!);
     from.pop();
     to.push(prev);
-    this.dirty = true;
+    this.mergeKey = "";
+    this.mark();
     this.tick();
   }
   async changePage(
@@ -406,9 +553,16 @@ export class Editor {
       if (!validSize(w) || !validSize(h))
         throw Error("Choose 16–8192 pixels per side");
       await this.restore(
-        { index: 0, pages: [blank(w, h)], title: "Untitled design" },
+        {
+          suite: newSuite(),
+          index: 0,
+          pages: [blank(w, h)],
+          title: "Untitled design",
+        },
         true,
       );
+      this.projectKey = uid();
+      this.switch("Design");
       this.onInsert();
     } else {
       if (action === "delete") {
@@ -417,7 +571,13 @@ export class Editor {
         if (index < 0) return;
       } else {
         index = this.index + 1;
-        pages.splice(index, 0, action === "copy" ? this.page : blank(w, h));
+        pages.splice(
+          index,
+          0,
+          action === "copy"
+            ? { ...this.page, id: uid() }
+            : { ...blank(w, h), deck: this.page.deck },
+        );
       }
       await this.restore({ ...prev, pages, index }, true);
     }
@@ -429,10 +589,16 @@ export class Editor {
     this.setTool("Select");
     this.c.clear();
     this.c.backgroundColor = "#ffffff";
-    this.setPage(blank());
+    this.setPage({
+      ...blank(),
+      id: this.page.id,
+      deck: this.page.deck,
+      name: t[0],
+      speaker: this.page.speaker,
+    });
     this.manual = false;
     this.c.add(...objects);
-    this.title = t[0];
+    if (initial || this.pages.length === 1) this.title = t[0];
     if (initial) {
       this.capture();
       this.tick();
@@ -482,14 +648,20 @@ export class Editor {
       erase = tool === "Eraser";
     if (tool !== "Select") this.c.discardActiveObject();
     this.c.isDrawingMode = draw;
-    this.c.selection = !erase;
-    this.c.skipTargetFind = draw;
+    this.c.selection = !erase && tool !== "Lasso";
+    this.c.skipTargetFind = draw || tool === "Lasso";
     this.c.defaultCursor = erase ? "crosshair" : "default";
     if (draw) {
-      const brush = new PencilBrush(this.c);
+      const brush = new StudioPen(this);
       brush.width = this.thickness;
       brush.color = new Color(this.ink)
-        .setAlpha(this.brush === "Highlighter" ? 0.36 : 1)
+        .setAlpha(
+          this.brush === "Highlighter"
+            ? 0.36
+            : this.brush === "Pencil"
+              ? 0.68
+              : 1,
+        )
         .toRgba();
       brush.strokeLineCap = this.brush === "Marker" ? "square" : "round";
       this.c.freeDrawingBrush = brush;
@@ -617,12 +789,12 @@ export class Editor {
   copy() {
     if (this.active) this.clipboard = this.active.clone();
   }
-  async paste() {
+  async paste(inPlace = false) {
     const obj = await this.clipboard;
     if (!obj) return;
     const o = await obj.clone();
     this.c.discardActiveObject();
-    o.set({ left: o.left + 16, top: o.top + 16 });
+    if (!inPlace) o.set({ left: o.left + 16, top: o.top + 16 });
     if (o instanceof ActiveSelection) {
       o.canvas = this.c;
       o.forEachObject((x) => this.c.add(x));
@@ -693,34 +865,48 @@ export class Editor {
     this.insert(obj);
   }
   async open(file: File) {
-    const raw = JSON.parse(await file.text());
+    const raw = unpack(await file.text());
+    const suite = raw.version === 2 ? parseSuite(raw.suite) : newSuite();
+    for (const [name, src] of Object.entries(suite.fonts))
+      await registerFont(name, src);
+
     validate(raw);
     const prev = this.state;
     await this.restore(
       {
+        suite,
         index: raw.index,
-        pages: raw.pages.map(({ w, h, json }: Page) => ({ w, h, json })),
+        pages: raw.pages.map(
+          ({ id, w, h, json, name, speaker, link, deck }: Page) => ({
+            id: typeof id === "string" ? id : uid(),
+            deck: typeof deck === "string" ? deck : undefined,
+            w,
+            h,
+            json,
+            name: typeof name === "string" ? name : undefined,
+            speaker: typeof speaker === "string" ? speaker : undefined,
+            link: typeof link?.from === "string" ? link : undefined,
+          }),
+        ),
         title: raw.title,
       },
       true,
     );
     this.commit(prev);
+    this.projectKey = uid();
     this.dirty = false;
+    this.noteId = "";
+    this.switch(
+      ["Notebook", "Board", "Slides", "Website", "Motion"].includes(raw.mode)
+        ? raw.mode
+        : "Design",
+    );
     this.onInsert();
   }
   save() {
     this.capture();
     saveBlob(
-      new Blob(
-        [
-          JSON.stringify({
-            ...this.state,
-            version: 1,
-            pages: this.pages.map(({ w, h, json }) => ({ w, h, json })),
-          }),
-        ],
-        { type: "application/json" },
-      ),
+      new Blob([this.pack()], { type: "application/json" }),
       this.title + ".aurora",
     );
     this.dirty = false;
@@ -739,10 +925,13 @@ export class Editor {
       this.c.backgroundColor = bg;
     }
   }
-  async copyImage() {
+  async copyImage(selection = false, transparent = false) {
     try {
       const png = new Promise<Blob>((ok, fail) =>
-        this.bitmap().toBlob((b) => (b ? ok(b) : fail())),
+        (selection && this.active
+          ? this.active.toCanvasElement({ multiplier: 1 })
+          : this.bitmap(1, transparent)
+        ).toBlob((b) => (b ? ok(b) : fail())),
       );
       await navigator.clipboard.write([
         new ClipboardItem({ "image/png": png }),
@@ -760,6 +949,7 @@ export class Editor {
     transparent: boolean,
     all: boolean,
   ) {
+    this.lastExport = [format, scale, transparent, all];
     if (format === "SVG") {
       const s = new StaticCanvas(undefined, { width: this.w, height: this.h });
       await s.loadFromJSON(this.c.toObject());
@@ -769,9 +959,11 @@ export class Editor {
       }
       const css = await Promise.all(
         usedFonts(this.c.toObject()).map(async (family) => {
-          const src = await dataURL(
-            await (await fetch("./fonts/" + fonts[family])).blob(),
-          );
+          const src =
+            this.suite.fonts[family] ||
+            (await dataURL(
+              await (await fetch("./fonts/" + fonts[family])).blob(),
+            ));
           return (
             "@font-face{font-family:'" + family + "';src:url(" + src + ")}"
           );
@@ -793,7 +985,9 @@ export class Editor {
     if (format === "PDF") {
       const { jsPDF } = await import("jspdf");
       let pdf: InstanceType<typeof jsPDF> | undefined;
-      for (const p of all ? this.pages : [this.page]) {
+      for (const p of all
+        ? this.pages.filter((p) => p.deck === this.page.deck)
+        : [this.page]) {
         const { w, h } = p,
           orientation = w > h ? "landscape" : "portrait";
         if (!pdf)
@@ -862,6 +1056,7 @@ export function filterImage(
     new filters.Contrast({ contrast }),
     new filters.Saturation({ saturation }),
     new filters.Blur({ blur }),
+    ...o.filters.filter((f) => ["Grayscale", "RemoveColor"].includes(f.type)),
   ];
   o.applyFilters();
 }

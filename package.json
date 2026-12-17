@@ -1,6 +1,6 @@
 {
   "name": "aurora-design",
-  "version": "0.1.0",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "mcp": "node mcp/server.mjs",
     "test": "playwright test",
-    "mcp-config": "node scripts/mcp-config.mjs"
+    "mcp-config": "node scripts/mcp-config.mjs",
+    "pretest": "npm run build"
   },
   "engines": {
     "node": ">=22.13"
@@ -18,11 +19,29 @@
     "@fontsource-variable/inter": "^5.3.2",
     "@fontsource-variable/manrope": "^5.3.2",
     "@modelcontextprotocol/sdk": "^1.32.2",
+    "@tiptap/extension-details": "3.35.2",
+    "@tiptap/extension-highlight": "^3.35.2",
+    "@tiptap/extension-image": "3.35.2",
+    "@tiptap/extension-mathematics": "3.35.2",
+    "@tiptap/extension-table": "^3.35.2",
+    "@tiptap/react": "^3.35.2",
+    "@tiptap/starter-kit": "^3.35.2",
+    "@types/katex": "0.16.8",
+    "@types/turndown": "5.0.6",
+    "dompurify": "^3.5.1",
     "fabric": "^7.4.0",
+    "fflate": "^0.8.4",
     "jspdf": "^4.2.1",
+    "katex": "0.18.10",
     "lucide-react": "^1.93.0",
+    "marked": "18.4.2",
+    "pdfjs-dist": "^5.4.624",
+    "perfect-freehand": "^1.2.3",
+    "pptxgenjs": "4.0.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "turndown": "7.2.5",
+    "ws": "^8.23.3",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -33,5 +52,8 @@
     "prettier": "^3.10.3",
     "typescript": "^5.9.3",
     "vite": "^7.3.8"
+  },
+  "overrides": {
+    "image-size": "2.4.0"
   }
 }

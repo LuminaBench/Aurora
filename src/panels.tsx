@@ -1,3 +1,8 @@
+import { motifGroups } from "./motifs";
+import { outline } from "./ink";
+import { registerFont } from "./library";
+import { dataURL } from "./editor";
+import { Lasso, Pencil, PenTool } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import {
   ImagePlus,
@@ -191,10 +196,11 @@ function Elements({ ed }: Props) {
           ],
           "Stars & bursts": Object.keys(shapes)
             .slice(32)
-            .filter((k) => !k.startsWith("Polygon")),
+            .filter((k) => /^(Star|Burst) /.test(k)),
           Polygons: Object.keys(shapes)
             .slice(32)
             .filter((k) => k.startsWith("Polygon")),
+          ...motifGroups,
         }).map(([group, names]) => {
           const list = names.filter((n) =>
             (group + " " + n).toLowerCase().includes(q.toLowerCase()),
@@ -252,6 +258,36 @@ function TextPanel({ ed }: Props) {
           </button>
         ))}
       </div>
+      <label className="importBtn">
+        <Plus size={16} />
+        Import font
+        <input
+          hidden
+          type="file"
+          accept=".woff,.woff2,.otf,.ttf"
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (!f) return;
+            ed.run(async () => {
+              const name =
+                "Custom " +
+                f.name
+                  .replace(/\.[^.]+$/, "")
+                  .replace(/[^a-zA-Z0-9 -]/g, " ")
+                  .slice(0, 64);
+              const src =
+                "data:font/" +
+                f.name.split(".").pop()!.toLowerCase() +
+                ";base64," +
+                (await dataURL(f)).split(",")[1];
+              await registerFont(name, src);
+              ed.patch({ fonts: { ...ed.suite.fonts, [name]: src } });
+              ed.toast(name + " available in this project");
+            });
+            e.target.value = "";
+          }}
+        />
+      </label>
       <h3>Font library</h3>
       <Fonts
         current={(ed.active as IText)?.fontFamily}
@@ -268,8 +304,15 @@ function Draw({ ed }: Props) {
   return (
     <>
       <div className="brushes">
-        {[Pen, PenLine, Highlighter, Eraser].map((I, i) => {
-          const name = ["Pen", "Marker", "Highlighter", "Eraser"][i];
+        {[Pen, PenLine, Highlighter, Eraser, Pencil, PenTool].map((I, i) => {
+          const name = [
+            "Pen",
+            "Marker",
+            "Highlighter",
+            "Eraser",
+            "Pencil",
+            "Calligraphy",
+          ][i];
           return (
             <button
               className={
@@ -283,7 +326,7 @@ function Draw({ ed }: Props) {
               }
               onClick={() => {
                 ed.brush = name;
-                ed.thickness = [7, 20, 35, 10][i];
+                ed.thickness = [7, 20, 35, 28, 4, 22][i];
                 ed.setTool(i === 3 ? "Eraser" : "Draw");
               }}
               key={name}
@@ -295,7 +338,29 @@ function Draw({ ed }: Props) {
         })}
       </div>
       {ed.tool === "Eraser" ? (
-        <p>Drag over a drawn stroke to remove it.</p>
+        <>
+          <Options
+            items={["Stroke", "Partial"]}
+            value={ed.partial ? "Partial" : "Stroke"}
+            set={(s) => {
+              ed.partial = s === "Partial";
+              ed.tick();
+            }}
+          />
+          <Slider
+            title="Eraser size"
+            min={2}
+            max={120}
+            value={ed.thickness}
+            set={(v) => {
+              ed.thickness = v;
+              ed.tick();
+            }}
+          />
+          <p>
+            Partial erasing splits new strokes. Older strokes erase as a whole.
+          </p>
+        </>
       ) : (
         <>
           <Slider
@@ -309,6 +374,44 @@ function Draw({ ed }: Props) {
               ed.setTool("Draw");
             }}
           />
+          <Slider
+            title="Smoothing"
+            min={0}
+            max={0.95}
+            step={0.05}
+            value={ed.smoothing}
+            set={(v) => {
+              ed.smoothing = v;
+              ed.tick();
+            }}
+          />
+          <label>
+            <input
+              type="checkbox"
+              checked={ed.straight}
+              onChange={() => {
+                ed.straight = !ed.straight;
+                ed.tick();
+              }}
+            />{" "}
+            Straighten near-lines
+          </label>
+          <svg className="nib" viewBox="0 0 270 76" aria-label="Brush preview">
+            <path
+              fill={ed.ink}
+              opacity={ed.brush === "Highlighter" ? 0.4 : 1}
+              d={outline(
+                Array.from({ length: 68 }, (_, i) => [
+                  18 + i * 3.45,
+                  38 + Math.sin(i / 9) * 16,
+                  0.1 + Math.sin((i / 68) * Math.PI) * 0.87,
+                ]),
+                Math.min(ed.thickness, 33),
+                ed.brush,
+                ed.smoothing,
+              )}
+            />
+          </svg>
           <h3>Ink colour</h3>
           <Colors
             color={ed.ink}
@@ -319,6 +422,10 @@ function Draw({ ed }: Props) {
           />
         </>
       )}
+      <button className="wide outline" onClick={() => ed.setTool("Lasso")}>
+        <Lasso size={16} />
+        Lasso select
+      </button>
       <button
         className="wide outline"
         onClick={() => ed.setTool(ed.tool === "Select" ? "Draw" : "Select")}
@@ -412,6 +519,10 @@ function LayersPanel({ ed }: Props) {
                 <GripVertical size={14} />
                 <button
                   className="grow"
+                  onDoubleClick={() => {
+                    const name = prompt("Layer name", o.name || o.type);
+                    if (name) ed.update({ name }, o);
+                  }}
                   disabled={!o.selectable || !o.visible}
                   onClick={(e) => {
                     const current = ed.c.getActiveObjects();
@@ -425,7 +536,9 @@ function LayersPanel({ ed }: Props) {
                   }}
                 >
                   <I size={16} />
-                  <span>{o instanceof IText ? o.text : o.name || o.type}</span>
+                  <span>
+                    {o.name || (o instanceof IText ? o.text : o.type)}
+                  </span>
                 </button>
                 <Icon
                   title={o.selectable ? "Lock" : "Unlock"}

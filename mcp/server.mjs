@@ -1,3 +1,4 @@
+import { registerLive } from "./live.mjs";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
@@ -12,7 +13,7 @@ const fonts = Object.keys(
   ),
 );
 const root = join(homedir(), "Downloads", "Aurora");
-const server = new McpServer({ name: "aurora", version: "0.1.0" });
+const server = new McpServer({ name: "aurora", version: "2.0.0" });
 const result = (text) => ({ content: [{ type: "text", text }] });
 const color = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 const px = z.number().min(1).max(8192);
@@ -118,4 +119,5 @@ server.registerTool(
     );
   },
 );
+registerLive(server);
 await server.connect(new StdioServerTransport());

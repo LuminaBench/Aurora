@@ -1,4 +1,27 @@
-import { useState, useRef, useEffect, useLayoutEffect } from "react";
+import { Switcher, Commands } from "./shell";
+import { Slides, Present } from "./slides";
+import { Skills, Recovery, Inspector } from "./actions";
+import { Board } from "./board";
+import { Website } from "./website";
+import { Motion } from "./motion";
+import { Connection } from "./connection";
+import {
+  Command,
+  SlidersHorizontal,
+  Sparkles,
+  Presentation,
+  Search,
+  Contrast,
+  Save,
+} from "lucide-react";
+import {
+  lazy,
+  Suspense,
+  useState,
+  useRef,
+  useEffect,
+  useLayoutEffect,
+} from "react";
 import { createRoot } from "react-dom/client";
 import {
   LayoutTemplate,
@@ -43,6 +66,10 @@ import { Icon } from "./controls";
 import { Modals } from "./dialogs";
 import "./style.css";
 
+import "./suite.css";
+const Notebook = lazy(() =>
+  import("./notebook").then((m) => ({ default: m.Notebook })),
+);
 const tabs = {
   Templates: LayoutTemplate,
   Elements: Shapes,
@@ -51,6 +78,7 @@ const tabs = {
   Draw: PenLine,
   Charts: ChartColumn,
   Layers,
+  Skills: Sparkles,
 };
 function Studio() {
   const canvas = useRef<HTMLCanvasElement>(null),
@@ -65,9 +93,17 @@ function Studio() {
     [toast, T] = useState(""),
     [pages, P] = useState(false),
     [full, U] = useState(false);
+  const [inspector, B] = useState(false),
+    [present, V] = useState(false),
+    [contrast, H] = useState(false);
+  const cursorZoom = useRef<number[] | null>(null);
   const timeout = useRef(0),
     drag = useRef<number[] | null>(null);
   function go(s: string) {
+    if (s === "Properties") {
+      B(!inspector);
+      return;
+    }
     setPanel(s);
     if (s === "Draw") ed?.setTool("Draw");
     else if (ed?.tool !== "Select") ed?.setTool("Select");
@@ -102,6 +138,7 @@ function Studio() {
     if (!ed) return;
     const area = workspace.current!;
     const fit = () => {
+      if (!ed.drawing || !area.clientWidth) return;
       const narrow = area.clientWidth < 680;
       ed.setFit(
         Math.max(90, area.clientWidth - (narrow ? 32 : 100)),
@@ -112,7 +149,17 @@ function Studio() {
     obs.observe(area);
     fit();
     return () => obs.disconnect();
-  }, [ed, ed?.w, ed?.h, ed?.manual, ed?.index]);
+  }, [ed, ed?.w, ed?.h, ed?.manual, ed?.index, ed?.mode]);
+  useEffect(() => {
+    if (!ed) return;
+    if (ed.mode === "Slides") setPanel(innerWidth <= 950 ? "" : "Deck");
+    else if (ed.mode === "Design" && panel === "Deck")
+      setPanel(innerWidth <= 950 ? "" : "Templates");
+    if (!ed.drawing) {
+      ed.c.discardActiveObject();
+      B(false);
+    }
+  }, [ed?.mode]);
   useEffect(() => {
     if (!ed) return;
     const unload = (e: BeforeUnloadEvent) => {
@@ -127,7 +174,7 @@ function Studio() {
       e.target instanceof HTMLSelectElement ||
       (ed.active instanceof IText && ed.active.isEditing);
     const copy = (e: ClipboardEvent) => {
-      if (isInput(e) || !ed.active) return;
+      if (!ed.drawing || modal || isInput(e) || !ed.active) return;
       e.preventDefault();
       ed.copy();
       e.clipboardData?.setData("application/x-aurora", "layers");
@@ -138,7 +185,7 @@ function Studio() {
       if (e.type === "cut") ed.remove();
     };
     const paste = (e: ClipboardEvent) => {
-      if (isInput(e) || modal) return;
+      if (!ed.drawing || isInput(e) || modal) return;
       const data = e.clipboardData;
       if (!data) return;
       if (data.files.length) {
@@ -160,6 +207,8 @@ function Studio() {
     const key = (e: KeyboardEvent) => {
       if (
         modal ||
+        present ||
+        document.querySelector("dialog[open]") ||
         ed.busy ||
         (e.key === "Escape" && document.querySelector(".popup"))
       )
@@ -171,7 +220,29 @@ function Studio() {
         ed.save();
         return;
       }
+      if (cmd && k === "k") {
+        e.preventDefault();
+        M("Commands");
+        return;
+      }
+      if (!ed.drawing) {
+        if (
+          cmd &&
+          !isInput(e) &&
+          !(e.target as HTMLElement)?.isContentEditable &&
+          k === "z"
+        ) {
+          e.preventDefault();
+          ed.run(() => ed.undo(e.shiftKey));
+        }
+        return;
+      }
       if (isInput(e)) return;
+      if (k === " " && !e.repeat && !(e.target instanceof HTMLButtonElement)) {
+        e.preventDefault();
+        ed.setTool("Pan");
+        return;
+      }
       const a = ed.active;
       if (cmd) {
         switch (k) {
@@ -258,6 +329,14 @@ function Studio() {
     const wheel = (e: WheelEvent) => {
       if (e.metaKey || e.ctrlKey) {
         e.preventDefault();
+        const box = ed.c.upperCanvasEl.getBoundingClientRect(),
+          parent = area.getBoundingClientRect();
+        cursorZoom.current = [
+          (e.clientX - box.left) / ed.zoom,
+          (e.clientY - box.top) / ed.zoom,
+          e.clientX - parent.left,
+          e.clientY - parent.top,
+        ];
         ed.view(
           Math.max(
             ed.fit * 0.2,
@@ -271,6 +350,10 @@ function Studio() {
     };
     const area = workspace.current!;
     area.addEventListener("wheel", wheel, { passive: false });
+    function release(e: KeyboardEvent) {
+      if (e.key === " " && ed?.tool === "Pan") ed.setTool("Select");
+    }
+    window.addEventListener("keyup", release);
     window.addEventListener("beforeunload", unload);
     window.addEventListener("keydown", key);
     window.addEventListener("paste", paste);
@@ -279,6 +362,7 @@ function Studio() {
     document.addEventListener("fullscreenchange", onFull);
     return () => {
       area.removeEventListener("wheel", wheel);
+      window.removeEventListener("keyup", release);
       window.removeEventListener("beforeunload", unload);
       window.removeEventListener("keydown", key);
       window.removeEventListener("paste", paste);
@@ -286,10 +370,21 @@ function Studio() {
       window.removeEventListener("cut", copy);
       document.removeEventListener("fullscreenchange", onFull);
     };
-  }, [ed, modal]);
+  }, [ed, modal, present]);
   useLayoutEffect(() => {
     const area = workspace.current;
     if (!ed || !area) return;
+    if (cursorZoom.current) {
+      const [x, y, dx, dy] = cursorZoom.current;
+      cursorZoom.current = null;
+      const box = ed.c.upperCanvasEl.getBoundingClientRect(),
+        parent = area.getBoundingClientRect();
+      area.scrollBy(
+        box.left - parent.left + x * ed.zoom - dx,
+        box.top - parent.top + y * ed.zoom - dy,
+      );
+      return;
+    }
     if (ed.manual) {
       area.scrollLeft = (area.scrollWidth - area.clientWidth) / 2;
       area.scrollTop = (area.scrollHeight - area.clientHeight) / 2;
@@ -302,11 +397,12 @@ function Studio() {
   return (
     <div
       id="app"
-      className={light ? "light" : ""}
+      className={(light ? "light " : "") + (contrast ? "contrast" : "")}
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault();
-        openFiles(e.dataTransfer.files);
+        if (ed?.drawing || e.dataTransfer.files[0]?.name.endsWith(".aurora"))
+          openFiles(e.dataTransfer.files);
       }}
     >
       <input
@@ -337,6 +433,7 @@ function Studio() {
             <span>Aurora</span>
           </div>
           <i />
+          <Switcher ed={ed} go={go} />
           <Pop
             title="File"
             trigger={
@@ -360,9 +457,23 @@ function Studio() {
                   <FileDown />
                   Save project<kbd aria-hidden="true">⌘S</kbd>
                 </button>
-                <button onClick={() => M("Download")}>
-                  <Download />
-                  Download
+                {ed.drawing && (
+                  <button onClick={() => M("Download")}>
+                    <Download />
+                    Download
+                  </button>
+                )}
+                <button onClick={() => M("Commands")}>
+                  <Command />
+                  Commands<kbd>⌘K</kbd>
+                </button>
+                <button onClick={() => M("Local recovery")}>
+                  <Save />
+                  Local recovery
+                </button>
+                <button onClick={() => H(!contrast)}>
+                  <Contrast />
+                  {contrast ? "Normal contrast" : "High contrast"}
                 </button>
                 <hr />
                 <button onClick={() => M("AI connection")}>
@@ -376,10 +487,12 @@ function Studio() {
               </div>
             )}
           </Pop>
-          <button className="resizeBtn" onClick={() => M("Resize")}>
-            <Expand size={16} />
-            Resize
-          </button>
+          {ed.drawing && (
+            <button className="resizeBtn" onClick={() => M("Resize")}>
+              <Expand size={16} />
+              Resize
+            </button>
+          )}
           <i />
           <Icon
             title="Undo (⌘Z)"
@@ -402,8 +515,7 @@ function Studio() {
               value={ed.title}
               onChange={(e) => {
                 ed.title = e.target.value;
-                ed.dirty = true;
-                ed.tick();
+                ed.mark();
               }}
               onBlur={() => {
                 ed.title = ed.title.trim() || "Untitled design";
@@ -417,34 +529,79 @@ function Studio() {
             <Pencil size={13} />
           </label>
           <span className="grow" />
+          <Connection ed={ed} />
+          <button
+            className="cmdBtn"
+            title="Commands"
+            onClick={() => M("Commands")}
+          >
+            <Search size={15} />
+            <kbd>⌘K</kbd>
+          </button>
           <Icon
             title={light ? "Dark mode" : "Light mode"}
             icon={light ? Moon : Sun}
             onClick={() => L(!light)}
           />
           <i />
-          <button
-            className="outline copy"
-            title="Copy image"
-            onClick={() => ed.copyImage()}
-          >
-            <Copy size={16} />
-            <span>Copy image</span>
-          </button>
-          <button
-            className="primary download"
-            title="Download"
-            onClick={() => M("Download")}
-          >
-            <Download size={17} />
-            <span>Download</span>
-          </button>
+          {ed.drawing ? (
+            <>
+              <button
+                className="outline copy"
+                title="Copy image"
+                onClick={() => ed.copyImage()}
+              >
+                <Copy size={16} />
+                <span>Copy image</span>
+              </button>
+              <button
+                className="primary download"
+                title="Download"
+                onClick={() => M("Download")}
+              >
+                <Download size={17} />
+                <span>Download</span>
+              </button>
+            </>
+          ) : (
+            <button
+              className="primary download"
+              title="Save project"
+              onClick={() => ed.save()}
+            >
+              <FileDown size={17} />
+              <span>Save project</span>
+            </button>
+          )}
         </header>
       )}
-      <main>
+
+      {ed && !ed.drawing && (
+        <Suspense fallback={<div className="welcome">Loading workspace…</div>}>
+          {ed.mode === "Notebook" ? (
+            <Notebook ed={ed} />
+          ) : ed.mode === "Board" ? (
+            <Board ed={ed} />
+          ) : ed.mode === "Website" ? (
+            <Website ed={ed} />
+          ) : (
+            <Motion ed={ed} key={ed.page.id} />
+          )}
+        </Suspense>
+      )}
+      <main hidden={!!ed && !ed.drawing}>
         {ed && (
           <>
             <nav>
+              {ed.mode === "Slides" && (
+                <button
+                  className={panel === "Deck" ? "chosen" : ""}
+                  onClick={() => go("Deck")}
+                >
+                  <Presentation size={22} />
+                  Deck
+                </button>
+              )}
               {Object.entries(tabs).map(([name, I]) => (
                 <button
                   key={name}
@@ -473,7 +630,13 @@ function Studio() {
                   />
                 </div>
                 <div className="stack panel" key={panel}>
-                  <Panel {...{ ed, panel, newDesign, upload }} />
+                  {panel === "Skills" ? (
+                    <Skills ed={ed} />
+                  ) : panel === "Deck" ? (
+                    <Slides ed={ed} present={() => V(true)} />
+                  ) : (
+                    <Panel {...{ ed, panel, newDesign, upload }} />
+                  )}
                 </div>
               </aside>
             )}
@@ -490,6 +653,10 @@ function Studio() {
             </div>
           )}
           <div
+            onContextMenu={(e) => {
+              e.preventDefault();
+              M("Commands");
+            }}
             ref={workspace}
             className={"workspace " + (ed?.tool === "Pan" ? "pan" : "")}
             onPointerDown={(e) => {
@@ -529,12 +696,37 @@ function Studio() {
               >
                 {ed && (
                   <div className="row pageMeta">
-                    <strong>Page {ed.index + 1}</strong>
+                    <button
+                      className="pageName"
+                      title="Rename artboard"
+                      onClick={() => {
+                        const name = prompt(
+                          "Artboard name",
+                          ed.page.name || "Page " + (ed.index + 1),
+                        );
+                        if (name) ed.metadata({ name });
+                      }}
+                    >
+                      {ed.page.name || "Page " + (ed.index + 1)}
+                    </button>
                     <span>·</span>
                     <button onClick={() => M("Resize")}>
                       {ed.w} × {ed.h} px
                     </button>
                     <span className="grow" />
+                    {ed.mode === "Slides" && (
+                      <Icon
+                        icon={Presentation}
+                        title="Present slides"
+                        onClick={() => V(true)}
+                      />
+                    )}
+                    <Icon
+                      icon={SlidersHorizontal}
+                      title="Properties"
+                      active={inspector}
+                      onClick={() => B(!inspector)}
+                    />
                     <Icon
                       icon={CopyPlus}
                       title="Duplicate page"
@@ -543,7 +735,7 @@ function Studio() {
                     <Icon
                       icon={Trash2}
                       title="Delete page"
-                      disabled={ed.pages.length === 1}
+                      disabled={ed.currentSet.length === 1}
                       onClick={() => ed.run(() => ed.changePage("delete"))}
                     />
                     <Icon
@@ -558,6 +750,14 @@ function Studio() {
                   style={{ width: "fit-content", margin: "auto" }}
                 >
                   <canvas ref={canvas} />
+                  {ed?.guidesOn && (
+                    <div className="rulers">
+                      <div />
+                      <div />
+                      <b />
+                      <b />
+                    </div>
+                  )}
                   {ed?.guides.x != null && (
                     <div
                       className="guide v"
@@ -591,7 +791,8 @@ function Studio() {
                   key={i}
                   onClick={() => ed.run(() => ed.changePage("goto", i))}
                 >
-                  {p.thumb && <img src={p.thumb} />}Page {i + 1}
+                  {p.thumb && <img src={p.thumb} />}
+                  {p.name || "Page " + (i + 1)}
                 </button>
               ))}
               <Icon
@@ -610,23 +811,33 @@ function Studio() {
                 <Files size={17} />
                 Pages
                 <span>
-                  {ed.index + 1} / {ed.pages.length}
+                  {ed.position + 1} / {ed.currentSet.length}
                 </span>
               </button>
               <Icon
                 title="Previous page"
                 icon={ChevronLeft}
-                disabled={!ed.index}
+                disabled={!ed.position}
                 onClick={() =>
-                  ed.run(() => ed.changePage("goto", ed.index - 1))
+                  ed.run(() =>
+                    ed.changePage(
+                      "goto",
+                      ed.pages.indexOf(ed.currentSet[ed.position - 1]),
+                    ),
+                  )
                 }
               />
               <Icon
                 title="Next page"
                 icon={ChevronRight}
-                disabled={ed.index === ed.pages.length - 1}
+                disabled={ed.position === ed.currentSet.length - 1}
                 onClick={() =>
-                  ed.run(() => ed.changePage("goto", ed.index + 1))
+                  ed.run(() =>
+                    ed.changePage(
+                      "goto",
+                      ed.pages.indexOf(ed.currentSet[ed.position + 1]),
+                    ),
+                  )
                 }
               />
               <span className="grow" />
@@ -674,8 +885,37 @@ function Studio() {
             </footer>
           )}
         </article>
+        {ed && inspector && (
+          <div className="libraryPane inspector scrollable">
+            <div className="row">
+              <h2>Properties</h2>
+              <span className="grow" />
+              <Icon
+                icon={PanelLeftClose}
+                title="Hide properties"
+                onClick={() => B(false)}
+              />
+            </div>
+            <Inspector ed={ed} />
+          </div>
+        )}
       </main>
-      {modal && ed && <Modals {...{ ed, modal }} close={() => M("")} />}
+      {ed && present && <Present ed={ed} close={() => V(false)} />}
+      {modal &&
+        ed &&
+        (modal === "Commands" ? (
+          <Commands
+            ed={ed}
+            go={go}
+            close={() => M("")}
+            modal={M}
+            open={() => file.current?.click()}
+          />
+        ) : modal === "Local recovery" ? (
+          <Recovery ed={ed} close={() => M("")} />
+        ) : (
+          <Modals {...{ ed, modal }} close={() => M("")} />
+        ))}
       {toast && (
         <div role="status" className="toast">
           {toast}
@@ -686,5 +926,9 @@ function Studio() {
   );
 }
 createRoot(document.getElementById("root")!).render(<Studio />);
-if (import.meta.env.PROD && "serviceWorker" in navigator)
+if (
+  import.meta.env.PROD &&
+  location.hostname !== "127.0.0.1" &&
+  "serviceWorker" in navigator
+)
   navigator.serviceWorker.register("./sw.js");

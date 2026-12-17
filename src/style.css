@@ -22,7 +22,7 @@
   display: flex;
   flex-direction: column;
   font:
-    13px Inter,
+    0.8125rem Inter,
     system-ui,
     sans-serif;
   letter-spacing: -0.015em;
@@ -180,13 +180,13 @@ p {
 }
 h2 {
   color: var(--strong);
-  font-size: 18px;
+  font-size: 1.125rem;
   font-weight: 650;
   letter-spacing: -0.035em;
 }
 h3,
 b {
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
   color: var(--strong);
 }
@@ -194,7 +194,7 @@ h3 {
   margin-top: 6px;
 }
 p {
-  font-size: 13px;
+  font-size: 0.8125rem;
   line-height: 1.55;
   color: var(--muted);
 }
@@ -252,7 +252,7 @@ header i {
   align-items: center;
   color: var(--strong);
   font:
-    800 23px Manrope,
+    800 1.4375rem Manrope,
     system-ui;
   letter-spacing: -1.1px;
   gap: 8px;
@@ -278,7 +278,7 @@ header i {
   min-width: 80px;
   padding: 0 3px;
   color: var(--strong);
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 500;
   text-align: center;
 }
@@ -312,7 +312,7 @@ nav {
   scrollbar-width: none;
 }
 nav button {
-  font-size: 10.5px;
+  font-size: 0.65625rem;
   font-weight: 500;
   letter-spacing: -0.01em;
   min-height: 62px;
@@ -369,7 +369,7 @@ aside {
   justify-content: space-between;
 }
 .chips button {
-  font-size: 12px;
+  font-size: 0.75rem;
   min-height: 31px;
   border-radius: 20px;
   padding: 0 13px;
@@ -435,12 +435,12 @@ aside {
   justify-content: start;
 }
 .textpresets button:first-child {
-  font-size: 24px;
+  font-size: 1.5rem;
   font-weight: 700;
   letter-spacing: -0.04em;
 }
 .textpresets button:nth-child(2) {
-  font-size: 17px;
+  font-size: 1.0625rem;
   font-weight: 600;
 }
 .fontlist {
@@ -451,7 +451,7 @@ aside {
   overflow: auto;
 }
 .fontlist button {
-  font-size: 20px;
+  font-size: 1.25rem;
   font-weight: 400;
   justify-content: start;
   min-height: 42px;
@@ -496,7 +496,7 @@ label.swatch {
 .slider {
   display: grid;
   gap: 7px;
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 .drop {
   min-height: 155px;
@@ -631,7 +631,7 @@ article {
   bottom: calc(100% + 6px);
   width: 100%;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 0.75rem;
   gap: 7px;
 }
 .pageMeta strong {
@@ -640,7 +640,7 @@ article {
   white-space: nowrap;
 }
 .pageMeta button {
-  font-size: 12px;
+  font-size: 0.75rem;
   min-height: 26px;
   min-width: 24px;
   padding: 0;
@@ -653,7 +653,7 @@ article {
   position: absolute;
   top: calc(100% + 14px);
   width: 100%;
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--muted);
   border: 1px solid var(--line);
   background: var(--dot);
@@ -666,7 +666,7 @@ article {
 }
 .film button {
   padding: 6px;
-  font-size: 11px;
+  font-size: 0.6875rem;
 }
 .film img {
   width: 70px;
@@ -679,7 +679,7 @@ footer {
   border-top: 1px solid var(--line);
   padding: 0 16px;
   gap: 1px;
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 footer svg {
   width: 16px;
@@ -701,7 +701,7 @@ dialog {
   border: 1px solid var(--border);
   border-radius: 15px;
   color: var(--text);
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 .popup {
   position: fixed;
@@ -730,7 +730,7 @@ dialog {
 kbd {
   margin-left: auto;
   font:
-    12px Inter,
+    0.75rem Inter,
     system-ui;
   color: var(--muted);
 }
@@ -767,7 +767,7 @@ dialog a {
 }
 .options button {
   flex: 1;
-  font-size: 12px;
+  font-size: 0.75rem;
   padding: 0 6px;
 }
 .options .picked {
@@ -895,7 +895,7 @@ dialog a {
     padding: 8px 3px;
   }
   nav button {
-    font-size: 9px;
+    font-size: 0.5625rem;
     min-height: 53px;
   }
   nav button svg {
@@ -918,7 +918,7 @@ dialog a {
   .zoom {
     min-width: 25px;
     padding: 0 5px;
-    font-size: 11px;
+    font-size: 0.6875rem;
   }
   footer button:first-child {
     gap: 4px;
@@ -961,10 +961,10 @@ p a {
     margin-inline: 2px;
   }
   .pageMeta {
-    font-size: 11px;
+    font-size: 0.6875rem;
   }
   .pageMeta button {
-    font-size: 11px;
+    font-size: 0.6875rem;
   }
   .pageMeta .icon {
     min-width: 22px;
@@ -982,7 +982,7 @@ p a {
     padding: 0 4px;
   }
   header button {
-    font-size: 12px;
+    font-size: 0.75rem;
     gap: 4px;
   }
   .chips button {
