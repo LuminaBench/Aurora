@@ -1,0 +1,659 @@
+import {
+  FabricImage,
+  Group,
+  ActiveSelection,
+  IText,
+  Path,
+  Shadow,
+  Rect,
+} from "fabric";
+import { useState, useRef, useEffect, ReactNode } from "react";
+import { createPortal } from "react-dom";
+import {
+  MousePointer2,
+  Hand,
+  Type,
+  Square,
+  Circle,
+  PenLine,
+  ImagePlus,
+  Minus,
+  ChevronDown,
+  Trash2,
+  Lock,
+  Copy,
+  Blend,
+  Layers,
+  FlipHorizontal2,
+  FlipVertical2,
+  ArrowUp,
+  ArrowDown,
+  AlignStartVertical,
+  AlignCenterVertical,
+  AlignEndVertical,
+  AlignStartHorizontal,
+  AlignCenterHorizontal,
+  AlignEndHorizontal,
+  AlignLeft,
+  AlignCenter,
+  AlignRight,
+  Underline,
+  Bold,
+  Italic,
+  LetterText,
+  SlidersHorizontal,
+  Group as GroupIcon,
+  Ungroup,
+} from "lucide-react";
+import { Editor, filterImage, gradient } from "./editor";
+import { Colors, Fonts, Slider, Icon, Swatch } from "./controls";
+export function Pop({
+  title,
+  trigger,
+  children,
+  className = "",
+}: {
+  title: string;
+  trigger: ReactNode;
+  children: ReactNode | ((close: () => void) => ReactNode);
+  className?: string;
+}) {
+  const [pos, P] = useState<DOMRect | null>(null),
+    ref = useRef<HTMLButtonElement>(null),
+    menu = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!pos) return;
+    function outside(e: Event) {
+      if (
+        !ref.current?.contains(e.target as Node) &&
+        !menu.current?.contains(e.target as Node)
+      )
+        P(null);
+    }
+    function key(e: KeyboardEvent) {
+      if (e.key === "Escape") P(null);
+    }
+    window.addEventListener("pointerdown", outside, true);
+    window.addEventListener("keydown", key);
+    return () => {
+      window.removeEventListener("pointerdown", outside, true);
+      window.removeEventListener("keydown", key);
+    };
+  }, [pos]);
+  return (
+    <>
+      <button
+        className={className + (pos ? " chosen" : "")}
+        ref={ref}
+        aria-expanded={!!pos}
+        title={title}
+        aria-label={title}
+        onClick={() => P(pos ? null : ref.current!.getBoundingClientRect())}
+      >
+        {trigger}
+      </button>
+      {pos &&
+        createPortal(
+          <div
+            className="popup stack"
+            style={{
+              top: pos.bottom + 8,
+              left: Math.max(
+                8,
+                Math.min(innerWidth - 292, pos.left + pos.width / 2 - 142),
+              ),
+              maxHeight: innerHeight - pos.bottom - 17,
+            }}
+            ref={menu}
+          >
+            {typeof children === "function"
+              ? children(() => P(null))
+              : children}
+          </div>,
+          document.getElementById("app")!,
+        )}
+    </>
+  );
+}
+function Adjust({ ed, o }: { ed: Editor; o: FabricImage }) {
+  const original = o.getOriginalSize();
+  const filters = o.filters as any[];
+  const values = [
+    filters[0]?.brightness ?? 0,
+    filters[1]?.contrast ?? 0,
+    filters[2]?.saturation ?? 0,
+    filters[3]?.blur ?? 0,
+  ];
+  const crops = [
+    o.cropX,
+    o.cropY,
+    original.width - o.width - o.cropX,
+    original.height - o.height - o.cropY,
+  ];
+  return (
+    <>
+      <b>Adjust image</b>
+      {["Brightness", "Contrast", "Saturation", "Blur"].map((title, i) => (
+        <Slider
+          key={i}
+          title={title}
+          value={Math.round(values[i] * 100)}
+          min={i === 3 ? 0 : -100}
+          set={(n) => {
+            values[i] = n / 100;
+            filterImage(o, values[0], values[1], values[2], values[3]);
+            ed.commit();
+          }}
+        />
+      ))}
+      <b>Crop edges</b>
+      {["Left", "Top", "Right", "Bottom"].map((title, i) => (
+        <Slider
+          key={i}
+          title={title}
+          value={Math.round(crops[i])}
+          max={Math.max(
+            0,
+            (i % 2 ? original.height : original.width) - crops[(i + 2) % 4] - 1,
+          )}
+          set={(n) => {
+            crops[i] = n;
+            ed.update({
+              cropX: crops[0],
+              cropY: crops[1],
+              width: original.width - crops[0] - crops[2],
+              height: original.height - crops[1] - crops[3],
+            });
+          }}
+        />
+      ))}
+      <button
+        className="outline"
+        onClick={() => {
+          o.filters = [];
+          o.applyFilters();
+          ed.update({ ...original, cropX: 0, cropY: 0 });
+        }}
+      >
+        Reset adjustments
+      </button>
+    </>
+  );
+}
+function Paint({ ed }: { ed: Editor }) {
+  const a = ed.active;
+  const fill = a
+    ? a.brushStroke || a.symbol
+      ? a.stroke
+      : a.fill
+    : ed.c.backgroundColor;
+  const color =
+    (typeof fill === "string"
+      ? fill
+      : fill?.toLive && "colorStops" in fill
+        ? fill.colorStops[0].color
+        : "#9272ff") || "#000000";
+  const [end, E] = useState("#ff75ac");
+  function apply(value: any) {
+    if (a)
+      ed.update(
+        a.brushStroke || a.symbol ? { stroke: value } : { fill: value },
+      );
+    else {
+      ed.items
+        .filter((o) => o.backdrop)
+        .forEach((o) => o.set("visible", false));
+      ed.c.backgroundColor = value;
+      ed.commit();
+    }
+  }
+  const desc = a?.symbol
+    ? "Icon colour"
+    : a
+      ? "Fill colour"
+      : "Background colour";
+  return (
+    <Pop
+      title={desc}
+      trigger={
+        <>
+          <span
+            className="swatch"
+            style={{
+              background:
+                typeof fill === "string"
+                  ? color
+                  : "linear-gradient(135deg," + color + "," + end + ")",
+            }}
+          />
+          {!a && <span className="bgLabel">Background</span>}
+        </>
+      }
+    >
+      <b>{desc}</b>
+      {a?.symbol && (
+        <Slider
+          title="Line weight"
+          min={0.25}
+          max={5}
+          step={0.25}
+          value={a.strokeWidth}
+          set={(strokeWidth) => ed.update({ strokeWidth })}
+        />
+      )}
+      <Colors color={color} set={apply} />
+      {!a?.brushStroke && !a?.symbol && (
+        <>
+          <div className="row">
+            <Swatch color={end} set={E} />
+            <button
+              className="outline grow"
+              onClick={() =>
+                apply(gradient(color, end, a?.width ?? ed.w, a?.height ?? ed.h))
+              }
+            >
+              Apply gradient
+            </button>
+          </div>
+          {a && (
+            <>
+              <div className="row">
+                Outline
+                <span className="grow" />
+                <Swatch
+                  color={typeof a.stroke === "string" ? a.stroke : "#16161d"}
+                  set={(stroke) =>
+                    ed.update({ stroke, strokeWidth: a.strokeWidth || 2 })
+                  }
+                />
+              </div>
+              <Slider
+                title="Outline width"
+                value={a.stroke ? a.strokeWidth : 0}
+                max={32}
+                set={(v) =>
+                  ed.update({ strokeWidth: v, stroke: a.stroke || "#16161d" })
+                }
+              />
+              {a instanceof Rect && (
+                <Slider
+                  title="Corner radius"
+                  value={a.rx}
+                  max={Math.round(Math.min(a.width, a.height) / 2)}
+                  set={(v) => ed.update({ rx: v, ry: v })}
+                />
+              )}
+            </>
+          )}
+        </>
+      )}
+      {!a && ed.items.some((o) => o.backdrop && !o.visible) && (
+        <button
+          className="outline"
+          onClick={() => {
+            ed.items
+              .filter((o) => o.backdrop)
+              .forEach((o) => o.set("visible", true));
+            ed.commit();
+          }}
+        >
+          Restore artwork
+        </button>
+      )}
+    </Pop>
+  );
+}
+function Typography({ ed, t }: { ed: Editor; t: IText }) {
+  const bold = Number(t.fontWeight) > 550 || t.fontWeight === "bold";
+  return (
+    <>
+      <Pop
+        title="Font"
+        className="fontPick"
+        trigger={
+          <>
+            <span>{t.fontFamily}</span>
+            <ChevronDown size={14} />
+          </>
+        }
+      >
+        {(close) => (
+          <Fonts
+            current={t.fontFamily}
+            pick={(fontFamily) => {
+              ed.update({ fontFamily });
+              close();
+            }}
+          />
+        )}
+      </Pop>
+      <input
+        className="fontSize"
+        aria-label="Font size"
+        type="number"
+        min="1"
+        max="2000"
+        key={t.fontSize}
+        defaultValue={+t.fontSize.toFixed(1)}
+        onBlur={(e) => {
+          const n = +e.target.value;
+          if (n > 0 && n <= 2000 && n !== t.fontSize)
+            ed.update({ fontSize: n });
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") e.currentTarget.blur();
+        }}
+      />
+      <Icon
+        icon={Bold}
+        title="Bold"
+        active={bold}
+        onClick={() => ed.update({ fontWeight: bold ? 400 : 750 })}
+      />
+      <Icon
+        icon={Italic}
+        title="Italic"
+        active={t.fontStyle === "italic"}
+        onClick={() =>
+          ed.update({
+            fontStyle: t.fontStyle === "italic" ? "normal" : "italic",
+          })
+        }
+      />
+      <Icon
+        icon={Underline}
+        title="Underline"
+        active={t.underline}
+        onClick={() => ed.update({ underline: !t.underline })}
+      />
+      <Pop title="Typography" trigger={<LetterText size={19} />}>
+        <b>Typography</b>
+        <div className="row">
+          {[AlignLeft, AlignCenter, AlignRight].map((I, i) => {
+            const textAlign = ["left", "center", "right"][i];
+            return (
+              <Icon
+                key={i}
+                icon={I}
+                title={"Align " + textAlign}
+                active={textAlign === t.textAlign}
+                onClick={() => ed.update({ textAlign })}
+              />
+            );
+          })}
+          <button
+            onClick={() =>
+              ed.update({
+                text:
+                  t.text === t.text.toUpperCase()
+                    ? t.text.toLowerCase()
+                    : t.text.toUpperCase(),
+              })
+            }
+          >
+            Aa
+          </button>
+        </div>
+        <Slider
+          title="Letter spacing"
+          min={-100}
+          max={650}
+          value={t.charSpacing}
+          set={(charSpacing) => ed.update({ charSpacing })}
+        />
+        <Slider
+          title="Line height"
+          min={0.6}
+          max={3}
+          step={0.05}
+          value={t.lineHeight}
+          set={(lineHeight) => ed.update({ lineHeight })}
+        />
+        <button
+          className="outline"
+          onClick={() => {
+            const w = t.width * 1.1;
+            ed.update({
+              path: t.path
+                ? undefined
+                : new Path(
+                    "M0 " +
+                      w / 4 +
+                      "Q " +
+                      w / 2 +
+                      " " +
+                      -w / 4 +
+                      " " +
+                      w +
+                      " " +
+                      w / 4,
+                    { fill: null, stroke: null },
+                  ),
+              textAlign: "center",
+            });
+          }}
+        >
+          {t.path ? "Straighten text" : "Curve text"}
+        </button>
+      </Pop>
+    </>
+  );
+}
+export function Toolbar({
+  ed,
+  go,
+  upload,
+}: {
+  ed: Editor;
+  go: (s: string) => void;
+  upload: () => void;
+}) {
+  const a = ed.active;
+  return (
+    <div className="toolbar">
+      {!a ? (
+        <>
+          <Icon
+            icon={MousePointer2}
+            active={ed.tool === "Select"}
+            title="Select (V)"
+            onClick={() => ed.setTool("Select")}
+          />
+          <Icon
+            icon={Hand}
+            active={ed.tool === "Pan"}
+            title="Pan (H)"
+            onClick={() => ed.setTool("Pan")}
+          />
+          <i />
+          <Icon
+            icon={Type}
+            title="Add text (T)"
+            onClick={() =>
+              ed.addText("Your text", Math.round(Math.min(ed.w, ed.h) * 0.08))
+            }
+          />
+          <Icon
+            icon={Square}
+            title="Rectangle (R)"
+            onClick={() => ed.addShape("Rectangle", "#9274ff")}
+          />
+          <Icon
+            icon={Circle}
+            title="Circle (O)"
+            onClick={() => ed.addShape("Circle", "#9274ff")}
+          />
+          <Icon
+            icon={Minus}
+            title="Line (L)"
+            onClick={() => ed.addShape("Line", "#9274ff")}
+          />
+          <Icon
+            icon={PenLine}
+            active={ed.tool === "Draw"}
+            title="Draw (P)"
+            onClick={() => go("Draw")}
+          />
+          <Icon icon={ImagePlus} title="Add image" onClick={upload} />
+          <i />
+          <Paint ed={ed} />
+        </>
+      ) : (
+        <>
+          {a instanceof IText && <Typography ed={ed} t={a} />}
+          {a instanceof FabricImage ? (
+            <Pop
+              title="Adjust image"
+              trigger={
+                <>
+                  <SlidersHorizontal size={16} />
+                  Edit image
+                </>
+              }
+            >
+              <Adjust ed={ed} o={a} />
+            </Pop>
+          ) : a instanceof Group ? (
+            ed.active?.chart ? (
+              <button onClick={() => go("Charts")}>Edit chart</button>
+            ) : (
+              <button onClick={() => ed.group()}>
+                {a instanceof ActiveSelection ? (
+                  <>
+                    <GroupIcon size={17} />
+                    Group
+                  </>
+                ) : (
+                  <>
+                    <Ungroup size={17} />
+                    Ungroup
+                  </>
+                )}
+              </button>
+            )
+          ) : (
+            <Paint ed={ed} />
+          )}
+          <Pop title="Opacity and effects" trigger={<Blend size={18} />}>
+            <Slider
+              title="Opacity"
+              suffix="%"
+              value={Math.round(a.opacity * 100)}
+              set={(v) => ed.update({ opacity: v / 100 })}
+            />
+            <button
+              className="outline"
+              onClick={() =>
+                ed.update({
+                  shadow: a.shadow
+                    ? null
+                    : new Shadow({
+                        color: "#00000075",
+                        blur: 16,
+                        offsetX: 4,
+                        offsetY: 7,
+                      }),
+                })
+              }
+            >
+              {a.shadow ? "Remove shadow" : "Add shadow"}
+            </button>
+            {a.shadow && (
+              <>
+                <Slider
+                  title="Shadow blur"
+                  value={a.shadow.blur}
+                  set={(blur) =>
+                    ed.update({
+                      shadow: new Shadow({ ...a.shadow!.toObject(), blur }),
+                    })
+                  }
+                />
+                <Slider
+                  title="Offset"
+                  min={-60}
+                  value={a.shadow.offsetY}
+                  set={(offsetY) =>
+                    ed.update({
+                      shadow: new Shadow({ ...a.shadow!.toObject(), offsetY }),
+                    })
+                  }
+                />
+              </>
+            )}
+          </Pop>
+          <Pop
+            title="Position"
+            trigger={
+              <>
+                <Layers size={16} />
+                <span className="bgLabel">Position</span>
+              </>
+            }
+          >
+            <b>Align to page</b>
+            <div className="row">
+              {[
+                AlignStartVertical,
+                AlignCenterVertical,
+                AlignEndVertical,
+                AlignStartHorizontal,
+                AlignCenterHorizontal,
+                AlignEndHorizontal,
+              ].map((I, i) => (
+                <Icon
+                  icon={I}
+                  key={i}
+                  title={
+                    ["Left", "Centre", "Right", "Top", "Middle", "Bottom"][i]
+                  }
+                  onClick={() => ed.align(i)}
+                />
+              ))}
+            </div>
+            <div className="row">
+              <button onClick={() => ed.reorder(a, 1)}>
+                <ArrowUp size={16} />
+                Forward
+              </button>
+              <button onClick={() => ed.reorder(a, -1)}>
+                <ArrowDown size={16} />
+                Backward
+              </button>
+            </div>
+            <div className="row">
+              <button onClick={() => ed.update({ flipX: !a.flipX })}>
+                <FlipHorizontal2 size={16} />
+                Flip X
+              </button>
+              <button onClick={() => ed.update({ flipY: !a.flipY })}>
+                <FlipVertical2 size={16} />
+                Flip Y
+              </button>
+            </div>
+            <Slider
+              title="Rotation"
+              value={a.angle > 180 ? a.angle - 360 : a.angle}
+              min={-180}
+              max={180}
+              set={(angle) => {
+                a.rotate(angle);
+                ed.commit();
+              }}
+            />
+          </Pop>
+          <i />
+          <Icon
+            icon={Copy}
+            title="Duplicate"
+            onClick={() => ed.run(() => ed.duplicate())}
+          />
+          {!(a instanceof ActiveSelection) && (
+            <Icon icon={Lock} title="Lock" onClick={() => ed.lock()} />
+          )}
+          <Icon icon={Trash2} title="Delete" onClick={() => ed.remove()} />
+        </>
+      )}
+    </div>
+  );
+}

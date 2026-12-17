@@ -1,0 +1,867 @@
+import {
+  Path,
+  Canvas,
+  StaticCanvas,
+  FabricObject,
+  FabricImage,
+  InteractiveFabricObject,
+  IText,
+  Textbox,
+  ActiveSelection,
+  Group,
+  PencilBrush,
+  Point,
+  Color,
+  Gradient,
+  loadSVGFromString,
+  util,
+  config,
+  filters,
+} from "fabric";
+import {
+  compose,
+  loadFont,
+  shape,
+  templates,
+  Template,
+  Chart,
+  chart,
+  fonts,
+} from "./library";
+
+FabricObject.customProperties = [
+  "selectable",
+  "evented",
+  "name",
+  "backdrop",
+  "chart",
+  "brushStroke",
+  "perPixelTargetFind",
+  "symbol",
+];
+Object.assign(InteractiveFabricObject.ownDefaults, {
+  cornerStyle: "circle",
+  cornerSize: 11,
+  transparentCorners: false,
+  cornerColor: "#ffffff",
+  cornerStrokeColor: "#8c73ff",
+  borderColor: "#9272ff",
+  borderScaleFactor: 1.5,
+  padding: 2,
+});
+Object.assign(IText.ownDefaults, { objectCaching: false });
+config.enableGLFiltering = false;
+config.NUM_FRACTION_DIGITS = 6;
+type Page = { w: number; h: number; json: any; thumb?: string };
+type State = { pages: Page[]; index: number; title: string };
+export type Layer = FabricObject & {
+  name?: string;
+  chart?: Chart;
+  backdrop?: boolean;
+  brushStroke?: boolean;
+  symbol?: boolean;
+};
+const blank = (w = 1600, h = 900): Page => ({
+  w,
+  h,
+  json: { objects: [], background: "#ffffff" },
+});
+export function saveBlob(blob: Blob, name: string) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+}
+function dataURL(file: Blob) {
+  return new Promise<string>((ok, fail) => {
+    const r = new FileReader();
+    r.onload = () => ok(String(r.result));
+    r.onerror = fail;
+    r.readAsDataURL(file);
+  });
+}
+function usedFonts(json: any, set = new Set<string>()) {
+  if (json?.fontFamily) set.add(json.fontFamily);
+  json?.objects?.forEach((o: any) => usedFonts(o, set));
+  return [...set];
+}
+const preload = (json: any) => Promise.all(usedFonts(json).map(loadFont));
+const validSize = (n: number) => Number.isInteger(n) && n >= 16 && n <= 8192;
+function validate(data: any) {
+  if (
+    data?.version !== 1 ||
+    !Array.isArray(data.pages) ||
+    !data.pages.length ||
+    data.pages.length > 150 ||
+    !data.pages[data.index] ||
+    typeof data.title !== "string" ||
+    !Number.isInteger(data.index)
+  )
+    throw Error("Invalid Aurora project");
+  for (const p of data.pages) {
+    if (
+      !validSize(p.w) ||
+      !validSize(p.h) ||
+      !Array.isArray(p.json?.objects) ||
+      Object.keys(p.json).some(
+        (k) => !["objects", "version", "background"].includes(k),
+      )
+    )
+      throw Error("Invalid page");
+  }
+  // Reject external media and unsafe keys before handing any file to Fabric.
+  JSON.stringify(data, (key, v) => {
+    if (
+      key === "type" &&
+      typeof v === "string" &&
+      ![
+        "Rect",
+        "Ellipse",
+        "Triangle",
+        "Circle",
+        "Path",
+        "Polygon",
+        "Polyline",
+        "Line",
+        "Group",
+        "Image",
+        "IText",
+        "Text",
+        "Textbox",
+        "shadow",
+        "linear",
+        "radial",
+        "layoutManager",
+        "fit-content",
+        "Brightness",
+        "Contrast",
+        "Saturation",
+        "Blur",
+      ].includes(v)
+    )
+      throw Error("Unsupported layer type: " + v);
+    if (
+      typeof v === "string" &&
+      [
+        "fill",
+        "stroke",
+        "background",
+        "backgroundColor",
+        "color",
+        "textBackgroundColor",
+      ].includes(key) &&
+      /[<>";]|url\s*\(/i.test(v)
+    )
+      throw Error("Invalid paint");
+    if (
+      [
+        "__proto__",
+        "constructor",
+        "prototype",
+        "canvas",
+        "group",
+        "clipPathId",
+        "toObject",
+        "render",
+        "get",
+        "set",
+        "_objects",
+        "lowerCanvasEl",
+        "upperCanvasEl",
+      ].includes(key)
+    )
+      throw Error("Unsupported property");
+    if (
+      ["src", "source"].includes(key) &&
+      typeof v === "string" &&
+      !/^data:image\/(png|jpe?g|webp|gif|avif);base64,/i.test(v)
+    )
+      throw Error("Only embedded images are supported");
+    if (key === "fontFamily" && !Object.hasOwn(fonts, v))
+      throw Error("Unsupported font");
+    return v;
+  });
+}
+export class Editor {
+  c: Canvas;
+  pages = [blank()];
+  index = 0;
+  title = "Afterglow";
+  undoStack: State[] = [];
+  redoStack: State[] = [];
+  dirty = false;
+  busy = false;
+  zoom = 1;
+  fit = 1;
+  manual = false;
+  tool = "Select";
+  ink = "#8962ff";
+  thickness = 10;
+  brush = "Pen";
+  guides: { x?: number; y?: number } = {};
+  clipboard: Promise<FabricObject> | undefined;
+  toast: (msg: string) => void = () => {};
+  onInsert: () => void = () => {};
+  tick: () => void = () => {};
+  constructor(el: HTMLCanvasElement) {
+    const c = (this.c = new Canvas(el, {
+      width: 800,
+      height: 450,
+      preserveObjectStacking: true,
+      selectionColor: "#9272ff26",
+      selectionBorderColor: "#9272ff",
+      backgroundColor: "#ffffff",
+      enablePointerEvents: true,
+    }));
+    c.on("selection:created", () => this.tick());
+    c.on("selection:updated", () => this.tick());
+    c.on("selection:cleared", () => this.tick());
+    c.on("object:modified", () => this.commit());
+    c.on("path:created", ({ path }) => {
+      path.set({
+        name: this.brush,
+        brushStroke: true,
+        perPixelTargetFind: true,
+      });
+      this.commit();
+    });
+    c.on("object:moving", ({ target, e }) => {
+      this.guides = {};
+      if (e.altKey) return;
+      const b = target.getBoundingRect(),
+        m = target.getCenterPoint();
+      const xs = [0, this.w / 2, this.w],
+        ys = [0, this.h / 2, this.h];
+      for (const obj of c.getObjects()) {
+        if (obj === target || obj.group || !obj.visible || !obj.selectable)
+          continue;
+        const box = obj.getBoundingRect();
+        xs.push(box.left, box.left + box.width / 2, box.left + box.width);
+        ys.push(box.top, box.top + box.height / 2, box.top + box.height);
+      }
+      const snap = (
+        axis: "x" | "y",
+        vals: number[],
+        start: number,
+        length: number,
+      ) => {
+        let best = 5 / this.zoom,
+          d = 0;
+        for (const v of vals)
+          for (const pos of [start, start + length / 2, start + length])
+            if (Math.abs(v - pos) < best) {
+              best = Math.abs(v - pos);
+              d = v - pos;
+              this.guides[axis] = v;
+            }
+        return d;
+      };
+      target.setPositionByOrigin(
+        new Point(
+          m.x + snap("x", xs, b.left, b.width),
+          m.y + snap("y", ys, b.top, b.height),
+        ),
+        "center",
+        "center",
+      );
+      this.tick();
+    });
+    let erasing = false;
+    const erase = (target?: FabricObject) => {
+      if (target && (target as Layer).brushStroke) {
+        c.remove(target);
+        erasing = true;
+      }
+    };
+    c.on("mouse:down", (e) => {
+      if (this.tool === "Eraser") erase(e.target);
+    });
+    c.on("mouse:move", (e) => {
+      if (this.tool === "Eraser" && (e.e as PointerEvent).buttons)
+        erase(e.target);
+    });
+    c.on("mouse:up", () => {
+      this.guides = {};
+      if (erasing) {
+        erasing = false;
+        this.commit();
+      }
+      this.tick();
+    });
+  }
+  get page() {
+    return this.pages[this.index];
+  }
+  get w() {
+    return this.page.w;
+  }
+  get h() {
+    return this.page.h;
+  }
+  get active() {
+    return this.c.getActiveObject() as Layer | undefined;
+  }
+  get items() {
+    return this.c.getObjects() as Layer[];
+  }
+  get state(): State {
+    return { index: this.index, pages: this.pages, title: this.title };
+  }
+  setPage(page: Page) {
+    this.pages = this.pages.map((p, i) => (i === this.index ? page : p));
+  }
+  async run(task: () => Promise<void>) {
+    if (this.busy) return;
+    this.busy = true;
+    this.tick();
+    try {
+      await task();
+    } catch (e) {
+      console.error(e);
+      this.toast(
+        e instanceof Error ? e.message : "Could not complete that action",
+      );
+    } finally {
+      this.busy = false;
+      this.tick();
+    }
+  }
+  view(z: number, manual = true) {
+    this.manual = manual;
+    this.zoom = z;
+    this.c.setDimensions({
+      width: Math.max(1, Math.round(this.w * z)),
+      height: Math.max(1, Math.round(this.h * z)),
+    });
+    this.c.setZoom(z);
+    this.c.calcOffset();
+    this.tick();
+  }
+  setFit(width: number, height: number) {
+    this.fit = Math.max(0.01, Math.min(width / this.w, height / this.h));
+    if (!this.manual) this.view(this.fit, false);
+    else this.tick();
+  }
+  capture() {
+    const thumb = this.bitmap(
+      Math.min(0.25, 150 / this.w, 110 / this.h),
+    ).toDataURL("image/png");
+    this.setPage({ ...this.page, json: this.c.toObject(), thumb });
+  }
+  commit(before = this.state) {
+    if (this.loading) return;
+    this.undoStack = [...this.undoStack.slice(-59), before];
+    this.redoStack = [];
+    this.dirty = true;
+    this.c.requestRenderAll();
+    this.capture();
+    this.tick();
+  }
+  loading = false;
+  async restore(s: State, reset = false) {
+    this.loading = true;
+    try {
+      const page = s.pages[s.index];
+      const resized = reset || this.w !== page.w || this.h !== page.h;
+      await preload(page.json);
+      this.c.discardActiveObject();
+      await this.c.loadFromJSON(page.json);
+      this.pages = s.pages;
+      this.index = s.index;
+      this.title = s.title;
+      this.setTool("Select");
+      if (resized) this.manual = false;
+      this.c.requestRenderAll();
+      if (!page.thumb) this.capture();
+    } finally {
+      this.loading = false;
+      this.tick();
+    }
+  }
+  async undo(redo = false) {
+    const from = redo ? this.redoStack : this.undoStack,
+      to = redo ? this.undoStack : this.redoStack;
+    if (!from.length) return;
+    const prev = this.state;
+    await this.restore(from.at(-1)!);
+    from.pop();
+    to.push(prev);
+    this.dirty = true;
+    this.tick();
+  }
+  async changePage(
+    action: "add" | "copy" | "delete" | "goto" | "new",
+    index = 0,
+    w = this.w,
+    h = this.h,
+  ) {
+    const prev = this.state,
+      pages = this.pages.slice();
+    if (action === "goto") {
+      await this.restore({ ...prev, index }, true);
+      return;
+    }
+    if (action === "new") {
+      if (!validSize(w) || !validSize(h))
+        throw Error("Choose 16–8192 pixels per side");
+      await this.restore(
+        { index: 0, pages: [blank(w, h)], title: "Untitled design" },
+        true,
+      );
+      this.onInsert();
+    } else {
+      if (action === "delete") {
+        pages.splice(this.index, 1);
+        index = Math.min(pages.length - 1, this.index);
+        if (index < 0) return;
+      } else {
+        index = this.index + 1;
+        pages.splice(index, 0, action === "copy" ? this.page : blank(w, h));
+      }
+      await this.restore({ ...prev, pages, index }, true);
+    }
+    this.commit(prev);
+  }
+  async applyTemplate(t: Template, initial = false) {
+    const objects = await compose(t);
+    const prev = this.state;
+    this.setTool("Select");
+    this.c.clear();
+    this.c.backgroundColor = "#ffffff";
+    this.setPage(blank());
+    this.manual = false;
+    this.c.add(...objects);
+    this.title = t[0];
+    if (initial) {
+      this.capture();
+      this.tick();
+    } else {
+      this.commit(prev);
+      this.onInsert();
+    }
+  }
+  async init() {
+    await Promise.all([loadFont("Inter"), loadFont("Manrope")]);
+    await this.applyTemplate(templates.at(-1)!, true);
+  }
+  resize(w: number, h: number, mode: string) {
+    if (!validSize(w) || !validSize(h)) {
+      this.toast("Choose 16–8192 pixels per side");
+      return false;
+    }
+    const prev = this.state;
+    this.c.discardActiveObject();
+    this.items.forEach((o) => {
+      const scale =
+        mode === "Canvas only"
+          ? 1
+          : mode === "Fill" || o.backdrop
+            ? Math.max(w / this.w, h / this.h)
+            : Math.min(w / this.w, h / this.h);
+      const p = o.getCenterPoint();
+      o.set({ scaleX: o.scaleX * scale, scaleY: o.scaleY * scale });
+      o.setPositionByOrigin(
+        new Point(
+          w / 2 + (p.x - this.w / 2) * scale,
+          h / 2 + (p.y - this.h / 2) * scale,
+        ),
+        "center",
+        "center",
+      );
+      o.setCoords();
+    });
+    this.setPage({ ...this.page, w, h });
+    this.manual = false;
+    this.commit(prev);
+    return true;
+  }
+  setTool(tool: string) {
+    this.tool = tool;
+    const draw = tool === "Draw",
+      erase = tool === "Eraser";
+    if (tool !== "Select") this.c.discardActiveObject();
+    this.c.isDrawingMode = draw;
+    this.c.selection = !erase;
+    this.c.skipTargetFind = draw;
+    this.c.defaultCursor = erase ? "crosshair" : "default";
+    if (draw) {
+      const brush = new PencilBrush(this.c);
+      brush.width = this.thickness;
+      brush.color = new Color(this.ink)
+        .setAlpha(this.brush === "Highlighter" ? 0.36 : 1)
+        .toRgba();
+      brush.strokeLineCap = this.brush === "Marker" ? "square" : "round";
+      this.c.freeDrawingBrush = brush;
+    }
+    this.c.requestRenderAll();
+    this.tick();
+  }
+  select(objs: FabricObject[]) {
+    this.setTool("Select");
+    this.c.discardActiveObject();
+    if (objs.length)
+      this.c.setActiveObject(
+        objs.length === 1
+          ? objs[0]
+          : new ActiveSelection(objs, { canvas: this.c }),
+      );
+    this.c.requestRenderAll();
+    this.tick();
+  }
+  insert(o: FabricObject) {
+    this.c.add(o);
+    o.setPositionByOrigin(
+      new Point(this.w / 2, this.h / 2),
+      "center",
+      "center",
+    );
+    o.setCoords();
+    this.select([o]);
+    this.commit();
+    this.onInsert();
+  }
+  addText(
+    str: string,
+    size: number,
+    font = "Inter",
+    weight = 500,
+    fill?: string,
+  ) {
+    const light =
+      this.items.some((o) => o.backdrop && o.visible) ||
+      new Color(
+        typeof this.c.backgroundColor === "string"
+          ? this.c.backgroundColor
+          : "#777777",
+      )
+        .getSource()
+        .slice(0, 3)
+        .reduce((x, y) => x + y, 0) < 330;
+    const t = new Textbox(str, {
+      fontFamily: font,
+      fontWeight: weight,
+      fontSize: size,
+      width: Math.min(
+        this.w * 0.94,
+        Math.max(this.w * 0.32, str.length * size * 0.65),
+      ),
+      textAlign: "center",
+      fill: fill || (light ? "#ffffff" : "#151521"),
+    });
+    this.insert(t);
+    t.enterEditing();
+    t.selectAll();
+    this.c.requestRenderAll();
+  }
+  addSymbol(id: string, d: string, color: string) {
+    const p = new Path(d, {
+      fill: null,
+      stroke: color,
+      strokeWidth: 1.8,
+      strokeLineCap: "round",
+      strokeLineJoin: "round",
+    });
+    p.set({ symbol: true, name: id });
+    p.scale((Math.min(this.w, this.h) * 0.23) / Math.max(p.width, p.height, 1));
+    this.insert(p);
+  }
+  addShape(id: string, color: string) {
+    this.insert(shape(id, color, Math.min(this.w, this.h) * 0.29));
+  }
+  update(props: Record<string, unknown>, o = this.active, save = true) {
+    if (!o) return;
+    o.set(props);
+    o.setCoords();
+    if (save) this.commit();
+    else {
+      this.c.requestRenderAll();
+      this.tick();
+    }
+  }
+  remove() {
+    const a = this.c.getActiveObjects();
+    if (!a.length) return;
+    this.c.discardActiveObject();
+    this.c.remove(...a);
+    this.commit();
+  }
+  lock(o = this.active) {
+    if (!o) return;
+    this.c.discardActiveObject();
+    this.update({ selectable: !o.selectable, evented: !o.selectable }, o);
+  }
+  reorder(o: Layer, dir: number) {
+    if (dir > 0) this.c.bringObjectForward(o);
+    else this.c.sendObjectBackwards(o);
+    this.commit();
+  }
+  group() {
+    const a = this.active;
+    if (!(a instanceof Group)) return;
+    const objs = a.getObjects();
+    this.c.discardActiveObject();
+    if (a instanceof ActiveSelection) {
+      this.c.remove(...objs);
+      const g = new Group(objs);
+      this.c.add(g);
+      this.select([g]);
+    } else {
+      this.c.remove(a);
+      a.removeAll();
+      this.c.add(...objs);
+      this.select(objs);
+    }
+    this.commit();
+  }
+  copy() {
+    if (this.active) this.clipboard = this.active.clone();
+  }
+  async paste() {
+    const obj = await this.clipboard;
+    if (!obj) return;
+    const o = await obj.clone();
+    this.c.discardActiveObject();
+    o.set({ left: o.left + 16, top: o.top + 16 });
+    if (o instanceof ActiveSelection) {
+      o.canvas = this.c;
+      o.forEachObject((x) => this.c.add(x));
+    } else this.c.add(o);
+    this.c.setActiveObject(o);
+    o.setCoords();
+    this.copy();
+    this.commit();
+  }
+  async duplicate() {
+    this.copy();
+    await this.paste();
+  }
+  align(i: number) {
+    const o = this.active;
+    if (!o) return;
+    const b = o.getBoundingRect();
+    if (i < 3) o.left += ((this.w - b.width) * i) / 2 - b.left;
+    else o.top += ((this.h - b.height) * (i - 3)) / 2 - b.top;
+    o.setCoords();
+    this.commit();
+  }
+  putChart(spec: Chart) {
+    const g = chart(spec),
+      a = this.active;
+    if (a?.chart) {
+      g.set({
+        left: a.left,
+        top: a.top,
+        angle: a.angle,
+        scaleX: a.scaleX,
+        scaleY: a.scaleY,
+        opacity: a.opacity,
+      });
+      const i = this.items.indexOf(a);
+      this.c.remove(a);
+      this.c.insertAt(i, g);
+      this.select([g]);
+      this.commit();
+    } else {
+      g.scaleToWidth(Math.min(this.w * 0.75, this.h * 1.17));
+      this.insert(g);
+    }
+  }
+  async importImage(file: File) {
+    let obj: FabricObject;
+    if (file.type === "image/svg+xml" || file.name.endsWith(".svg")) {
+      const xml = await file.text();
+      if (
+        /<\s*(?:script|image|foreignObject|use|style|text|a)\b|href\s*=|url\(\s*[^#]/i.test(
+          xml,
+        )
+      )
+        throw Error("Use an SVG with plain shapes or paths");
+      const svg = await loadSVGFromString(xml);
+      const items = svg.objects.filter((o) => !!o);
+      if (!items.length) throw Error("No vector paths found");
+      obj = util.groupSVGElements(items);
+    } else {
+      if (!/^image\/(png|jpe?g|gif|webp|avif)$/i.test(file.type))
+        throw Error("Choose a PNG, JPEG, WebP, GIF, AVIF or SVG");
+      obj = await FabricImage.fromURL(await dataURL(file));
+    }
+    obj.set("name", file.name);
+    obj.scale(
+      Math.min((this.w * 0.85) / obj.width, (this.h * 0.85) / obj.height),
+    );
+    this.insert(obj);
+  }
+  async open(file: File) {
+    const raw = JSON.parse(await file.text());
+    validate(raw);
+    const prev = this.state;
+    await this.restore(
+      {
+        index: raw.index,
+        pages: raw.pages.map(({ w, h, json }: Page) => ({ w, h, json })),
+        title: raw.title,
+      },
+      true,
+    );
+    this.commit(prev);
+    this.dirty = false;
+    this.onInsert();
+  }
+  save() {
+    this.capture();
+    saveBlob(
+      new Blob(
+        [
+          JSON.stringify({
+            ...this.state,
+            version: 1,
+            pages: this.pages.map(({ w, h, json }) => ({ w, h, json })),
+          }),
+        ],
+        { type: "application/json" },
+      ),
+      this.title + ".aurora",
+    );
+    this.dirty = false;
+    this.toast("Editable project downloaded");
+  }
+  bitmap(scale = 1, transparent = false) {
+    const bg = this.c.backgroundColor;
+    if (transparent) this.c.backgroundColor = "";
+    try {
+      return this.c.toCanvasElement(scale / this.zoom, {
+        width: this.w * this.zoom + 0.000001,
+        height: this.h * this.zoom + 0.000001,
+        filter: (o) => !transparent || !(o as Layer).backdrop,
+      });
+    } finally {
+      this.c.backgroundColor = bg;
+    }
+  }
+  async copyImage() {
+    try {
+      const png = new Promise<Blob>((ok, fail) =>
+        this.bitmap().toBlob((b) => (b ? ok(b) : fail())),
+      );
+      await navigator.clipboard.write([
+        new ClipboardItem({ "image/png": png }),
+      ]);
+      this.toast("Image copied • Paste with ⌘V or Ctrl+V");
+    } catch {
+      this.toast(
+        "Clipboard unavailable. Allow clipboard access or download PNG.",
+      );
+    }
+  }
+  async download(
+    format: string,
+    scale: number,
+    transparent: boolean,
+    all: boolean,
+  ) {
+    if (format === "SVG") {
+      const s = new StaticCanvas(undefined, { width: this.w, height: this.h });
+      await s.loadFromJSON(this.c.toObject());
+      if (transparent) {
+        s.backgroundColor = "";
+        s.remove(...s.getObjects().filter((o) => (o as Layer).backdrop));
+      }
+      const css = await Promise.all(
+        usedFonts(this.c.toObject()).map(async (family) => {
+          const src = await dataURL(
+            await (await fetch("./fonts/" + fonts[family])).blob(),
+          );
+          return (
+            "@font-face{font-family:'" + family + "';src:url(" + src + ")}"
+          );
+        }),
+      );
+      const svg = s
+        .toSVG()
+        .replace("<defs>", () => "<defs><style>" + css.join("\n") + "</style>");
+      saveBlob(new Blob([svg], { type: "image/svg+xml" }), this.title + ".svg");
+      await s.dispose();
+      return;
+    }
+    if (
+      format !== "PDF" &&
+      (this.w * this.h * scale * scale > 50000000 ||
+        Math.max(this.w, this.h) * scale > 16384)
+    )
+      throw Error("Choose a smaller scale to export");
+    if (format === "PDF") {
+      const { jsPDF } = await import("jspdf");
+      let pdf: InstanceType<typeof jsPDF> | undefined;
+      for (const p of all ? this.pages : [this.page]) {
+        const { w, h } = p,
+          orientation = w > h ? "landscape" : "portrait";
+        if (!pdf)
+          pdf = new jsPDF({
+            unit: "px",
+            format: [w, h],
+            orientation,
+            hotfixes: ["px_scaling"],
+          });
+        else pdf.addPage([w, h], orientation);
+        const s = new StaticCanvas(undefined, {
+          width: w,
+          height: h,
+          enableRetinaScaling: false,
+        });
+        await preload(p.json);
+        await s.loadFromJSON(p.json);
+        s.renderAll();
+        pdf.addImage(
+          s.toDataURL({ format: "jpeg", quality: 0.98, multiplier: 1 }),
+          "JPEG",
+          0,
+          0,
+          w,
+          h,
+        );
+        await s.dispose();
+      }
+      pdf?.save(this.title + ".pdf");
+      return;
+    }
+    const blob = await new Promise<Blob>((ok, fail) =>
+      this.bitmap(scale, transparent).toBlob(
+        (b) => (b ? ok(b) : fail(Error("Image too large"))),
+        "image/" + (format === "JPG" ? "jpeg" : "png"),
+        0.97,
+      ),
+    );
+    saveBlob(blob, this.title + "." + format.toLowerCase());
+  }
+}
+export function gradient(
+  from: string,
+  to: string,
+  width: number,
+  height: number,
+) {
+  return new Gradient({
+    type: "linear",
+    coords: { x1: 0, y1: 0, x2: width, y2: height },
+    colorStops: [
+      { offset: 0, color: from },
+      { offset: 1, color: to },
+    ],
+  });
+}
+export function filterImage(
+  o: FabricImage,
+  light: number,
+  contrast: number,
+  saturation: number,
+  blur: number,
+) {
+  o.filters = [
+    new filters.Brightness({ brightness: light }),
+    new filters.Contrast({ contrast }),
+    new filters.Saturation({ saturation }),
+    new filters.Blur({ blur }),
+  ];
+  o.applyFilters();
+}

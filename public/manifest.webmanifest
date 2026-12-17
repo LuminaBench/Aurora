@@ -1,0 +1,13 @@
+{
+  "name": "Aurora Design Studio",
+  "short_name": "Aurora",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#18191f",
+  "background_color": "#111218",
+  "icons": [
+    { "src": "./icon192.png", "type": "image/png", "sizes": "192x192" },
+    { "src": "./icon512.png", "type": "image/png", "sizes": "512x512" }
+  ]
+}
