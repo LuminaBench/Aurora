@@ -30,21 +30,12 @@ const step = z.object({
     "text",
     "rectangle",
     "ellipse",
+    "chart",
     "icon",
     "edit",
     "skill",
-    "slide",
-    "flashcard",
-    "append_note",
-    "board_note",
-    "web_section",
-    "animate",
   ]),
-  id: z
-    .string()
-    .max(100)
-    .optional()
-    .describe("Layer id for edit, skill or animate"),
+  id: z.string().max(100).optional().describe("Layer id for edit or skill"),
   x: pos.optional(),
   y: pos.optional(),
   width: size.optional(),
@@ -52,14 +43,45 @@ const step = z.object({
   color: color.optional(),
   opacity: z.number().min(0).max(1).optional(),
   text: str.optional(),
-  title: str.optional(),
+  hollow: z
+    .boolean()
+    .optional()
+    .describe("Draw an unfilled rectangle or ellipse"),
+  lineWidth: z.number().min(0.1).max(256).optional(),
+  chartKind: z
+    .enum([
+      "Bar",
+      "Row",
+      "Colour bar",
+      "Grouped",
+      "Stacked",
+      "Lollipop",
+      "Line",
+      "Multi-line",
+      "Step",
+      "Pie",
+      "Donut",
+      "Half donut",
+      "Area",
+      "Stacked area",
+      "Multi-area",
+      "Scatter",
+      "Bubble",
+      "Dot plot",
+      "Treemap",
+    ])
+    .optional(),
+  chartData: z
+    .string()
+    .max(4000)
+    .optional()
+    .describe(
+      "Rows separated by newlines. Each has a label and 1–3 numbers separated by tabs, without a header. Use numeric X and Y for scatter. Up to 32 rows.",
+    ),
   icon: z.string().max(90).optional(),
   font: z.string().max(80).optional(),
   fontSize: z.number().min(6).max(640).optional(),
   skill: z.string().max(80).optional(),
-  preset: z
-    .enum(["Still", "Rise", "Fade", "Drift", "Pop", "Spin", "Zoom"])
-    .optional(),
 });
 export function registerLive(server) {
   let http, origin, token, expires, client, files, pending, timeout;
@@ -210,7 +232,7 @@ export function registerLive(server) {
     "open_workspace",
     {
       description:
-        "Get a private, one-use link to a local Aurora editor. Give this link to the user to open, choose a workspace and click Pair. Never pair on their behalf.",
+        "Get a private, one-use link to a local Aurora editor. Give this link to the user to open, select a page and click Pair. Never pair on their behalf.",
       inputSchema: {},
     },
     async () => {
@@ -265,7 +287,7 @@ export function registerLive(server) {
     "propose_edits",
     {
       description:
-        "Preview one batch for manual review. Never applies automatically. Read first. Design/Slides: text, rectangle, ellipse, icon (use search_icons), edit, skill (Watermark uses text, others use id). Pixel coordinates are centres. Slides: a batch of slide actions with title & text proposes a new deck. Notebook: append_note or flashcard (title is question, text is answer). Board: board_note. Website: web_section. Motion: animate a layer id. Check the revision again after human approval.",
+        "Preview one batch for manual review. Never applies automatically. Read first. Supported actions are text, rectangle, ellipse, chart (use chartKind, chartData and optional title in text), icon (use search_icons), edit, skill (Watermark uses text, others use id). Pixel coordinates are centres. Check the revision again after human approval.",
       inputSchema: {
         revision: z.number().int(),
         steps: z.array(step).min(1).max(20),

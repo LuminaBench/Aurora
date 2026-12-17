@@ -13,7 +13,7 @@ const fonts = Object.keys(
   ),
 );
 const root = join(homedir(), "Downloads", "Aurora");
-const server = new McpServer({ name: "aurora", version: "2.0.0" });
+const server = new McpServer({ name: "aurora", version: "3.0.0" });
 const result = (text) => ({ content: [{ type: "text", text }] });
 const color = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 const px = z.number().min(1).max(8192);
@@ -28,6 +28,8 @@ const layer = z.object({
   color,
   opacity: z.number().min(0).max(1).default(1),
   rotation: z.number().min(-360).max(360).default(0),
+  hollow: z.boolean().optional().describe("Draw just the outline of a shape"),
+  lineWidth: px.optional(),
   cornerRadius: z.number().min(0).max(4096).default(0),
   text: z.string().max(4000).optional(),
   font: z.string().default("Inter"),
@@ -65,8 +67,9 @@ server.registerTool(
         originY: "center",
         opacity: l.opacity,
         angle: l.rotation,
-        fill: l.color,
-        strokeWidth: 0,
+        ...(l.hollow && l.kind !== "text"
+          ? { fill: null, stroke: l.color, strokeWidth: l.lineWidth || 4 }
+          : { fill: l.color, strokeWidth: 0 }),
         width: l.width,
         height: l.height ?? l.width,
       };

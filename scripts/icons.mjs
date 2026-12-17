@@ -1,4 +1,5 @@
 // Store each Lucide symbol as a single editable stroked vector path.
+import { util } from "fabric";
 import { readdir, writeFile } from "node:fs/promises";
 const dir = "../node_modules/lucide-react/dist/esm/icons/";
 const paths = {};
@@ -20,7 +21,11 @@ function vector([type, attrs]) {
   } = Object.fromEntries(Object.entries(attrs).map(([k, v]) => [k, Number(v)]));
   switch (type) {
     case "path":
-      return attrs.d.replace(/^m/, "M");
+      // A relative moveto can include implicit relative lines. Expand the
+      // pairs before anchoring only the first point of this subpath.
+      const commands = util.parsePath(attrs.d);
+      if (commands[0]?.[0] === "m") commands[0][0] = "M";
+      return util.joinPath(commands);
     case "line":
       return "M" + x1 + " " + y1 + "L" + x2 + " " + y2;
     case "polyline":
@@ -47,8 +52,12 @@ function vector([type, attrs]) {
         " 0Z"
       );
     case "rect": {
-      const a = Math.min(rx || 0, w / 2, h / 2);
-      return `M${x + a} ${y} H${x + w - a} Q${x + w} ${y} ${x + w} ${y + a} V${y + h - a} Q${x + w} ${y + h} ${x + w - a} ${y + h} H${x + a} Q${x} ${y + h} ${x} ${y + h - a} V${y + a} Q${x} ${y} ${x + a} ${y}Z`;
+      const a = Math.min(rx ?? ry ?? 0, w / 2),
+        b = Math.min(ry ?? rx ?? 0, h / 2);
+      const corner = "A" + a + " " + b + " 0 0 1 ";
+      if (!a || !b)
+        return "M" + x + " " + y + "h" + w + "v" + h + "h-" + w + "Z";
+      return `M${x + a} ${y} H${x + w - a} ${corner}${x + w} ${y + b} V${y + h - b} ${corner}${x + w - a} ${y + h} H${x + a} ${corner}${x} ${y + h - b} V${y + b} ${corner}${x + a} ${y}Z`;
     }
     default:
       throw Error(type);

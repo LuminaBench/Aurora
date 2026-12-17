@@ -2,16 +2,7 @@ import { useState } from "react";
 import { ArrowRightLeft, Download } from "lucide-react";
 import { Editor } from "./editor";
 import { Dialog, Options } from "./controls";
-const presets: [string, number, number][] = [
-  ["X post", 1600, 900],
-  ["Square post", 1080, 1080],
-  ["Portrait post", 1080, 1350],
-  ["Story", 1080, 1920],
-  ["HD landscape", 1920, 1080],
-  ["X header", 1500, 500],
-  ["Thumbnail", 1280, 720],
-  ["A4 · 300 dpi", 2480, 3508],
-];
+import { presets } from "./sizes";
 export function Modals({
   ed,
   modal,
@@ -23,6 +14,7 @@ export function Modals({
 }) {
   const [w, W] = useState(ed.w),
     [h, H] = useState(ed.h),
+    [preset, choose] = useState(""),
     [mode, M] = useState("Fit"),
     [fmt, F] = useState("PNG"),
     [scale, S] = useState("1×"),
@@ -45,7 +37,7 @@ export function Modals({
           )}
           <p>
             {fmt === "PDF"
-              ? "Print-ready layout with rasterised pages"
+              ? "Rasterised pages. Paper presets print at their original size."
               : w * mult + " × " + h * mult + " px • Current page"}
           </p>
           {["PNG", "SVG"].includes(fmt) && (
@@ -65,12 +57,12 @@ export function Modals({
                 checked={all}
                 onChange={(e) => A(e.target.checked)}
               />
-              All pages in this set (
-              {ed.pages.filter((p) => p.deck === ed.page.deck).length})
+              All visible pages ({ed.pages.filter((p) => !p.hidden).length})
             </label>
           )}
           <button
             className="wide primary"
+            disabled={fmt === "PDF" && all && ed.pages.every((p) => p.hidden)}
             onClick={() => {
               close();
               ed.run(() =>
@@ -92,6 +84,7 @@ export function Modals({
           {[
             ["Select / pan", "V / H"],
             ["Add text / draw", "T / P"],
+            ["Draw a straight line", "Hold Shift"],
             ["Rectangle / circle / line", "R / O / L"],
             ["Undo / redo", "⌘ Z / ⇧ ⌘ Z"],
             ["Duplicate", "⌘ D"],
@@ -174,8 +167,11 @@ export function Modals({
             {presets.map(([label, x, y]) => (
               <button
                 key={label}
-                className={x === w && h === y ? "chosen" : ""}
+                className={
+                  preset === label && x === w && h === y ? "chosen" : ""
+                }
                 onClick={() => {
+                  choose(label);
                   W(x);
                   H(y);
                 }}
@@ -204,8 +200,9 @@ export function Modals({
             </>
           ) : (
             <p>
-              Start a fresh project. Save your current design from File if you
-              want to keep it.
+              {ed.started
+                ? "Save your current design from File to keep a copy."
+                : "Choose a preset or enter a custom size in pixels."}
             </p>
           )}
           <button

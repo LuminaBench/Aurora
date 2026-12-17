@@ -8,11 +8,7 @@ import {
   Download,
   ChevronRight,
   Maximize2,
-  Film,
   FileUp,
-  Network,
-  Presentation,
-  Layers,
   CircleDot,
   Camera,
 } from "lucide-react";
@@ -30,7 +26,7 @@ import {
   Point,
 } from "fabric";
 import { Editor, Layer, dataURL, saveBlob } from "./editor";
-import { noteGroup, studyCards, useNotes, stage, renderPage } from "./links";
+import { stage, renderPage } from "./render";
 import { uid, Step, steps, Recipe, recipe } from "./project";
 import { Dialog, Swatch, Options, Icon, Slider } from "./controls";
 import { checkpoint } from "./recovery";
@@ -335,7 +331,7 @@ export async function markPages(
     list = before.pages.slice(),
     files: Record<string, Uint8Array> = {};
   for (const [i, p] of ed.pages.entries()) {
-    if (all ? p.deck !== ed.page.deck : i !== ed.index) continue;
+    if (all ? p.hidden || p.locked : i !== ed.index) continue;
     const sc = await stage(p);
     await stampCanvas(sc, p.w, p.h, m);
     sc.renderAll();
@@ -581,8 +577,7 @@ export function Skills({ ed }: { ed: Editor }) {
     [input, I] = useState<Recipe>(),
     [preview, P] = useState(""),
     [param, V] = useState("© Studio");
-  const notes = noteGroup(ed),
-    sel = ed.active;
+  const sel = ed.active;
   const [plan, B] = useState<Step[]>([]);
   async function run(list: Step[], test = false) {
     if (ed.active instanceof ActiveSelection)
@@ -612,7 +607,7 @@ export function Skills({ ed }: { ed: Editor }) {
     ["Screenshot studio", "Frame, shadow and crop", Camera],
     ["Design review", "Bounds, contrast and spacing", ScanEye],
     ["Size variants", "Resize and batch download", Maximize2],
-    ["Motion graphics", "Animate this design", Film],
+
     ["Custom skills", "Record, import and share", Boxes],
   ] as const;
   const issues = ed.items.flatMap((o) => {
@@ -657,12 +652,7 @@ export function Skills({ ed }: { ed: Editor }) {
       </p>
       <div className="skillItems">
         {items.map(([t, d, Ic]) => (
-          <button
-            key={t}
-            onClick={() =>
-              t === "Motion graphics" ? ed.switch("Motion") : U(t)
-            }
-          >
+          <button key={t} onClick={() => U(t)}>
             <Ic size={20} />
             <span>
               {t}
@@ -672,29 +662,6 @@ export function Skills({ ed }: { ed: Editor }) {
           </button>
         ))}
       </div>
-      {notes.length > 0 && (
-        <>
-          <h3>From {notes[0].section}</h3>
-          <button
-            className="outline"
-            onClick={() => useNotes(ed, notes, "Board")}
-          >
-            <Network size={15} />
-            Map concepts
-          </button>
-          <button
-            className="outline"
-            onClick={() => useNotes(ed, notes, "Slides")}
-          >
-            <Presentation size={15} />
-            Build slides
-          </button>
-          <button className="outline" onClick={() => studyCards(ed, notes)}>
-            <Layers size={15} />
-            Make cards
-          </button>
-        </>
-      )}
     </>
   ) : (
     <>

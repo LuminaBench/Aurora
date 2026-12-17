@@ -1,10 +1,11 @@
+import { pdfSize } from "./sizes";
+import { Chart, chart } from "./charts";
 import {
   newSuite,
   parseSuite,
   uid,
   pack,
   unpack,
-  type Mode,
   type Suite,
   type Link,
   type Step,
@@ -35,10 +36,8 @@ import {
   compose,
   loadFont,
   shape,
-  templates,
+  templateSize,
   Template,
-  Chart,
-  chart,
   fonts,
 } from "./library";
 
@@ -71,6 +70,8 @@ config.enableGLFiltering = false;
 config.NUM_FRACTION_DIGITS = 6;
 export type Page = {
   id: string;
+  hidden?: boolean;
+  locked?: boolean;
   deck?: string;
   name?: string;
   speaker?: string;
@@ -226,9 +227,12 @@ function validate(data: any) {
 export class Editor {
   c: Canvas;
   suite = newSuite();
-  mode: Mode = "Design";
+  stay = false;
+  showInspector = () => {};
+  home = true;
+  started = false;
   projectKey = uid();
-  noteId = "";
+
   revision = 0;
   recovery = false;
   guidesOn = false;
@@ -244,13 +248,13 @@ export class Editor {
   private thumbTimer = 0;
   private mergeKey = "";
   private mergeTime = 0;
-  switch(mode: Mode) {
-    this.setTool("Select");
-    this.mode = mode;
+  enter() {
+    this.home = false;
+    this.started = true;
     this.tick();
   }
   get drawing() {
-    return this.mode === "Design" || this.mode === "Slides";
+    return !this.home;
   }
   mark() {
     this.dirty = true;
@@ -292,13 +296,13 @@ export class Editor {
     return pack({
       ...this.state,
       version: 2,
-      mode: this.mode,
+      mode: "Design",
       pages: this.pages.map(({ thumb, ...p }) => p),
     });
   }
   pages = [blank()];
   index = 0;
-  title = "Afterglow";
+  title = "Untitled design";
   undoStack: State[] = [];
   redoStack: State[] = [];
   dirty = false;
@@ -415,7 +419,7 @@ export class Editor {
     return this.pages[this.index];
   }
   get currentSet() {
-    return this.pages.filter((p) => p.deck === this.page.deck);
+    return this.pages;
   }
   get position() {
     return this.currentSet.indexOf(this.page);
@@ -470,7 +474,16 @@ export class Editor {
     this.c.calcOffset();
     this.tick();
   }
+  viewWidth = 800;
+  viewHeight = 450;
+  pageZoom(p: Page) {
+    return this.manual
+      ? this.zoom
+      : Math.max(0.01, Math.min(this.viewWidth / p.w, this.viewHeight / p.h));
+  }
   setFit(width: number, height: number) {
+    this.viewWidth = width;
+    this.viewHeight = height;
     this.fit = Math.max(0.01, Math.min(width / this.w, height / this.h));
     if (!this.manual) this.view(this.fit, false);
     else this.tick();
@@ -517,7 +530,7 @@ export class Editor {
       this.index = s.index;
       this.title = s.title;
       this.setTool("Select");
-      if (resized) this.manual = false;
+      if (resized && !this.stay) this.manual = false;
       this.c.requestRenderAll();
       if (!page.thumb) this.capture();
     } finally {
@@ -537,16 +550,67 @@ export class Editor {
     this.mark();
     this.tick();
   }
+  movePage(from: number, to: number) {
+    if (!this.pages[from] || !this.pages[to] || from === to) return;
+    const prev = this.state,
+      current = this.page,
+      list = this.pages.slice();
+    const [item] = list.splice(from, 1);
+    list.splice(to, 0, item);
+    this.index = list.indexOf(current);
+    this.pages = list;
+    this.history(prev);
+  }
   async changePage(
-    action: "add" | "copy" | "delete" | "goto" | "new",
+    action:
+      | "add"
+      | "copy"
+      | "delete"
+      | "goto"
+      | "new"
+      | "up"
+      | "down"
+      | "hide"
+      | "lock",
     index = 0,
     w = this.w,
     h = this.h,
   ) {
+    if (this.active instanceof IText && this.active.isEditing)
+      this.active.exitEditing();
     const prev = this.state,
       pages = this.pages.slice();
+    if (
+      action === "up" ||
+      action === "down" ||
+      action === "hide" ||
+      action === "lock"
+    ) {
+      if (action === "up" || action === "down") {
+        const to = index + (action === "up" ? -1 : 1);
+        this.movePage(index, to);
+        return;
+      } else {
+        const key = action === "hide" ? "hidden" : "locked";
+        if (key === "locked" && index === this.index) {
+          this.c.discardActiveObject();
+          this.c.requestRenderAll();
+          this.setTool("Select");
+        }
+        pages[index] = { ...pages[index], [key]: !pages[index][key] };
+      }
+      this.pages = pages;
+      this.history(prev);
+      return;
+    }
     if (action === "goto") {
+      if (index === this.index) {
+        this.stay = false;
+        return;
+      }
+      const manual = this.manual;
       await this.restore({ ...prev, index }, true);
+      if (manual) this.view(this.zoom);
       return;
     }
     if (action === "new") {
@@ -562,10 +626,11 @@ export class Editor {
         true,
       );
       this.projectKey = uid();
-      this.switch("Design");
+      this.enter();
       this.onInsert();
     } else {
       if (action === "delete") {
+        if (pages.length === 1 || this.page.locked) return;
         pages.splice(this.index, 1);
         index = Math.min(pages.length - 1, this.index);
         if (index < 0) return;
@@ -583,33 +648,51 @@ export class Editor {
     }
     this.commit(prev);
   }
-  async applyTemplate(t: Template, initial = false) {
+  async applyTemplate(t: Template, fromHome = false) {
     const objects = await compose(t);
-    const prev = this.state;
+    const [tw, th] = templateSize(t);
+    if (fromHome) await this.changePage("new", 0, tw, th);
+    const prev = this.state,
+      w = this.w,
+      h = this.h;
     this.setTool("Select");
     this.c.clear();
     this.c.backgroundColor = "#ffffff";
     this.setPage({
-      ...blank(),
+      ...blank(w, h),
       id: this.page.id,
-      deck: this.page.deck,
+      hidden: this.page.hidden,
       name: t[0],
-      speaker: this.page.speaker,
     });
-    this.manual = false;
-    this.c.add(...objects);
-    if (initial || this.pages.length === 1) this.title = t[0];
-    if (initial) {
-      this.capture();
-      this.tick();
-    } else {
-      this.commit(prev);
-      this.onInsert();
+    for (const o of objects) {
+      const ratio = ((o as Layer).backdrop ? Math.max : Math.min)(
+        w / tw,
+        h / th,
+      );
+      const p = o.getCenterPoint();
+      o.set({ scaleX: o.scaleX * ratio, scaleY: o.scaleY * ratio });
+      o.setPositionByOrigin(
+        new Point(
+          w / 2 + (p.x - tw / 2) * ratio,
+          h / 2 + (p.y - th / 2) * ratio,
+        ),
+        "center",
+        "center",
+      );
+      o.setCoords();
     }
+    this.c.add(...objects);
+    if (fromHome || this.title === "Untitled design") this.title = t[0];
+    this.commit(prev);
+    this.onInsert();
   }
   async init() {
-    await Promise.all([loadFont("Inter"), loadFont("Manrope")]);
-    await this.applyTemplate(templates.at(-1)!, true);
+    await Promise.all([
+      loadFont("Inter"),
+      loadFont("Manrope"),
+      loadFont("Instrument Serif"),
+    ]);
+    this.capture();
   }
   resize(w: number, h: number, mode: string) {
     if (!validSize(w) || !validSize(h)) {
@@ -738,8 +821,16 @@ export class Editor {
     p.scale((Math.min(this.w, this.h) * 0.23) / Math.max(p.width, p.height, 1));
     this.insert(p);
   }
-  addShape(id: string, color: string) {
-    this.insert(shape(id, color, Math.min(this.w, this.h) * 0.29));
+  addShape(id: string, color: string, hollow = false, weight = 4) {
+    const o = shape(id, color, Math.min(this.w, this.h) * 0.29);
+    if (hollow)
+      o.set({
+        fill: null,
+        stroke: color,
+        strokeWidth: weight,
+        strokeLineJoin: "round",
+      });
+    this.insert(o);
   }
   update(props: Record<string, unknown>, o = this.active, save = true) {
     if (!o) return;
@@ -825,8 +916,12 @@ export class Editor {
         left: a.left,
         top: a.top,
         angle: a.angle,
-        scaleX: a.scaleX,
-        scaleY: a.scaleY,
+        scaleX: (a.scaleX * a.width) / g.width,
+        scaleY: (a.scaleY * a.height) / g.height,
+        uid: a.uid,
+        flipX: a.flipX,
+        flipY: a.flipY,
+        shadow: a.shadow,
         opacity: a.opacity,
       });
       const i = this.items.indexOf(a);
@@ -877,7 +972,20 @@ export class Editor {
         suite,
         index: raw.index,
         pages: raw.pages.map(
-          ({ id, w, h, json, name, speaker, link, deck }: Page) => ({
+          ({
+            id,
+            w,
+            h,
+            json,
+            name,
+            speaker,
+            link,
+            deck,
+            locked,
+            hidden,
+          }: Page) => ({
+            locked: !!locked,
+            hidden: !!hidden,
             id: typeof id === "string" ? id : uid(),
             deck: typeof deck === "string" ? deck : undefined,
             w,
@@ -895,12 +1003,11 @@ export class Editor {
     this.commit(prev);
     this.projectKey = uid();
     this.dirty = false;
-    this.noteId = "";
-    this.switch(
-      ["Notebook", "Board", "Slides", "Website", "Motion"].includes(raw.mode)
-        ? raw.mode
-        : "Design",
-    );
+    this.enter();
+    if (raw.mode && raw.mode !== "Design")
+      this.toast(
+        "Design pages opened. Older workspace data stays in the project file.",
+      );
     this.onInsert();
   }
   save() {
@@ -984,20 +1091,20 @@ export class Editor {
       throw Error("Choose a smaller scale to export");
     if (format === "PDF") {
       const { jsPDF } = await import("jspdf");
+      if (all && this.pages.every((p) => p.hidden))
+        throw Error("Show a page to include it in the PDF");
       let pdf: InstanceType<typeof jsPDF> | undefined;
-      for (const p of all
-        ? this.pages.filter((p) => p.deck === this.page.deck)
-        : [this.page]) {
+      for (const p of all ? this.pages.filter((p) => !p.hidden) : [this.page]) {
         const { w, h } = p,
+          [pw, ph] = pdfSize(w, h),
           orientation = w > h ? "landscape" : "portrait";
         if (!pdf)
           pdf = new jsPDF({
-            unit: "px",
-            format: [w, h],
+            unit: "pt",
+            format: [pw, ph],
             orientation,
-            hotfixes: ["px_scaling"],
           });
-        else pdf.addPage([w, h], orientation);
+        else pdf.addPage([pw, ph], orientation);
         const s = new StaticCanvas(undefined, {
           width: w,
           height: h,
@@ -1011,8 +1118,8 @@ export class Editor {
           "JPEG",
           0,
           0,
-          w,
-          h,
+          pw,
+          ph,
         );
         await s.dispose();
       }

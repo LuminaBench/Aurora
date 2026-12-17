@@ -403,7 +403,7 @@ aside {
   transition: transform 0.22s;
 }
 .thumb:hover img {
-  transform: scale(1.06);
+  transform: translateY(-1px);
 }
 .thumb:hover {
   box-shadow: 0 0 0 2px var(--accent);

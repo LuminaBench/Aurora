@@ -1,27 +1,10 @@
-import { Switcher, Commands } from "./shell";
-import { Slides, Present } from "./slides";
+import { PagePreview, PageTitle, Film } from "./pages";
+import { Home } from "./home";
+import { Commands } from "./shell";
 import { Skills, Recovery, Inspector } from "./actions";
-import { Board } from "./board";
-import { Website } from "./website";
-import { Motion } from "./motion";
 import { Connection } from "./connection";
-import {
-  Command,
-  SlidersHorizontal,
-  Sparkles,
-  Presentation,
-  Search,
-  Contrast,
-  Save,
-} from "lucide-react";
-import {
-  lazy,
-  Suspense,
-  useState,
-  useRef,
-  useEffect,
-  useLayoutEffect,
-} from "react";
+import { Command, Sparkles, Search, Contrast, Save } from "lucide-react";
+import { useState, useRef, useEffect, useLayoutEffect } from "react";
 import { createRoot } from "react-dom/client";
 import {
   LayoutTemplate,
@@ -39,13 +22,11 @@ import {
   ChevronLeft,
   ChevronRight,
   Copy,
-  CopyPlus,
   Download,
   Plus,
   Minus,
   Maximize,
   Minimize,
-  Trash2,
   CircleHelp,
   FolderOpen,
   FilePlus,
@@ -67,9 +48,7 @@ import { Modals } from "./dialogs";
 import "./style.css";
 
 import "./suite.css";
-const Notebook = lazy(() =>
-  import("./notebook").then((m) => ({ default: m.Notebook })),
-);
+import "./studio.css";
 const tabs = {
   Templates: LayoutTemplate,
   Elements: Shapes,
@@ -87,14 +66,13 @@ function Studio() {
     file = useRef<HTMLInputElement>(null);
   const [ed, setEd] = useState<Editor>(),
     [, refresh] = useState(0),
-    [panel, setPanel] = useState(innerWidth <= 950 ? "" : "Templates"),
+    [panel, setPanel] = useState(""),
     [light, L] = useState(false),
     [modal, M] = useState(""),
     [toast, T] = useState(""),
     [pages, P] = useState(false),
     [full, U] = useState(false);
   const [inspector, B] = useState(false),
-    [present, V] = useState(false),
     [contrast, H] = useState(false);
   const cursorZoom = useRef<number[] | null>(null);
   const timeout = useRef(0),
@@ -112,13 +90,16 @@ function Studio() {
     if (!files?.length || !ed) return;
     const list = Array.from(files);
     ed.run(async () => {
+      if (ed.home && !/\.(aurora|json)$/i.test(list[0].name))
+        await ed.changePage("new");
       for (const f of list)
         if (/\.(aurora|json)$/i.test(f.name)) await ed.open(f);
-        else await ed.importImage(f);
+        else if (!ed.page.locked) await ed.importImage(f);
     });
   }
   useLayoutEffect(() => {
     const editor = new Editor(canvas.current!);
+    editor.showInspector = () => B((v) => !v);
     editor.onInsert = () => {
       if (innerWidth <= 950) setPanel("");
     };
@@ -149,17 +130,7 @@ function Studio() {
     obs.observe(area);
     fit();
     return () => obs.disconnect();
-  }, [ed, ed?.w, ed?.h, ed?.manual, ed?.index, ed?.mode]);
-  useEffect(() => {
-    if (!ed) return;
-    if (ed.mode === "Slides") setPanel(innerWidth <= 950 ? "" : "Deck");
-    else if (ed.mode === "Design" && panel === "Deck")
-      setPanel(innerWidth <= 950 ? "" : "Templates");
-    if (!ed.drawing) {
-      ed.c.discardActiveObject();
-      B(false);
-    }
-  }, [ed?.mode]);
+  }, [ed, ed?.w, ed?.h, ed?.manual, ed?.index, ed?.home]);
   useEffect(() => {
     if (!ed) return;
     const unload = (e: BeforeUnloadEvent) => {
@@ -185,7 +156,7 @@ function Studio() {
       if (e.type === "cut") ed.remove();
     };
     const paste = (e: ClipboardEvent) => {
-      if (!ed.drawing || isInput(e) || modal) return;
+      if (!ed.drawing || ed.page.locked || isInput(e) || modal) return;
       const data = e.clipboardData;
       if (!data) return;
       if (data.files.length) {
@@ -207,7 +178,6 @@ function Studio() {
     const key = (e: KeyboardEvent) => {
       if (
         modal ||
-        present ||
         document.querySelector("dialog[open]") ||
         ed.busy ||
         (e.key === "Escape" && document.querySelector(".popup"))
@@ -215,6 +185,13 @@ function Studio() {
         return;
       const cmd = e.metaKey || e.ctrlKey,
         k = e.key.toLowerCase();
+      if (ed.home) {
+        if (cmd && k === "o") {
+          e.preventDefault();
+          file.current?.click();
+        }
+        return;
+      }
       if (cmd && k === "s") {
         e.preventDefault();
         ed.save();
@@ -225,19 +202,14 @@ function Studio() {
         M("Commands");
         return;
       }
-      if (!ed.drawing) {
-        if (
-          cmd &&
-          !isInput(e) &&
-          !(e.target as HTMLElement)?.isContentEditable &&
-          k === "z"
-        ) {
+      if (isInput(e)) return;
+      if (ed.page.locked) {
+        if (cmd && (k === "z" || k === "y")) {
           e.preventDefault();
-          ed.run(() => ed.undo(e.shiftKey));
+          ed.run(() => ed.undo(e.shiftKey || k === "y"));
         }
         return;
       }
-      if (isInput(e)) return;
       if (k === " " && !e.repeat && !(e.target instanceof HTMLButtonElement)) {
         e.preventDefault();
         ed.setTool("Pan");
@@ -370,7 +342,7 @@ function Studio() {
       window.removeEventListener("cut", copy);
       document.removeEventListener("fullscreenchange", onFull);
     };
-  }, [ed, modal, present]);
+  }, [ed, modal, ed?.home]);
   useLayoutEffect(() => {
     const area = workspace.current;
     if (!ed || !area) return;
@@ -387,9 +359,73 @@ function Studio() {
     }
     if (ed.manual) {
       area.scrollLeft = (area.scrollWidth - area.clientWidth) / 2;
-      area.scrollTop = (area.scrollHeight - area.clientHeight) / 2;
+      const sheet = area.querySelector<HTMLElement>(".sheet.active");
+      if (sheet)
+        area.scrollTop +=
+          sheet.getBoundingClientRect().top -
+          area.getBoundingClientRect().top +
+          (sheet.offsetHeight - area.clientHeight) / 2;
     }
   }, [ed?.zoom]);
+  useLayoutEffect(() => {
+    if (!ed || ed.home) return;
+    const area = workspace.current!;
+    const stay = ed.stay;
+    ed.stay = false;
+    const timer = requestAnimationFrame(() => {
+      const sheet = area.querySelector<HTMLElement>(".sheet.active");
+      if (sheet && !stay) {
+        const a = area.getBoundingClientRect(),
+          b = sheet.getBoundingClientRect();
+        if (b.top < a.top + 24 || b.bottom > a.bottom + 1)
+          area.scrollTop += b.top - a.top - 42;
+      }
+      ed.c.calcOffset();
+    });
+    return () => cancelAnimationFrame(timer);
+  }, [ed?.page.id, ed?.index, ed?.home]);
+  useEffect(() => {
+    if (!ed || ed.home) return;
+    const area = workspace.current!;
+    let timer = 0;
+    function track() {
+      clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        if (
+          !ed ||
+          ed.busy ||
+          (ed.active instanceof IText && ed.active.isEditing) ||
+          ed.tool !== "Select" ||
+          ed.pages.length < 2 ||
+          document.querySelector("dialog[open]")
+        )
+          return;
+        const a = area.getBoundingClientRect();
+        const current = area
+          .querySelector<HTMLElement>(".sheet.active")
+          ?.getBoundingClientRect();
+        if (current && current.top >= a.top && current.bottom <= a.bottom)
+          return;
+        const focus = a.top + a.height * 0.44;
+        const candidate = [
+          ...area.querySelectorAll<HTMLElement>(".sheet"),
+        ].find((e) => {
+          const b = e.getBoundingClientRect();
+          return b.top <= focus && b.bottom >= focus;
+        });
+        const i = ed.pages.findIndex((p) => candidate?.dataset.page === p.id);
+        if (i >= 0 && i !== ed.index) {
+          ed.stay = true;
+          ed.run(() => ed.changePage("goto", i));
+        }
+      }, 165);
+    }
+    area.addEventListener("scroll", track);
+    return () => {
+      clearTimeout(timer);
+      area.removeEventListener("scroll", track);
+    };
+  }, [ed, ed?.home]);
   const upload = () => picker.current?.click(),
     newDesign = () => M("Blank design");
   const zoom = (n: number) =>
@@ -401,8 +437,7 @@ function Studio() {
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault();
-        if (ed?.drawing || e.dataTransfer.files[0]?.name.endsWith(".aurora"))
-          openFiles(e.dataTransfer.files);
+        if (ed) openFiles(e.dataTransfer.files);
       }}
     >
       <input
@@ -426,14 +461,36 @@ function Studio() {
           e.target.value = "";
         }}
       />
-      {ed && (
+      {ed?.home && (
+        <Home
+          ed={ed}
+          open={() => file.current?.click()}
+          custom={newDesign}
+          recovery={() => M("Local recovery")}
+          light={light}
+          theme={() => L(!light)}
+        />
+      )}
+      {ed && !ed.home && (
         <header>
-          <div className="brand">
+          <button
+            className="brand"
+            title="Home"
+            aria-label="Home"
+            onClick={() => {
+              ed.setTool("Select");
+              ed.c.discardActiveObject();
+              setPanel("");
+              B(false);
+              P(false);
+              ed.home = true;
+              ed.tick();
+            }}
+          >
             <img src="./aurora.svg" alt="Aurora" />
             <span>Aurora</span>
-          </div>
+          </button>
           <i />
-          <Switcher ed={ed} go={go} />
           <Pop
             title="File"
             trigger={
@@ -488,7 +545,11 @@ function Studio() {
             )}
           </Pop>
           {ed.drawing && (
-            <button className="resizeBtn" onClick={() => M("Resize")}>
+            <button
+              disabled={ed.page.locked}
+              className="resizeBtn"
+              onClick={() => M("Resize")}
+            >
               <Expand size={16} />
               Resize
             </button>
@@ -544,64 +605,32 @@ function Studio() {
             onClick={() => L(!light)}
           />
           <i />
-          {ed.drawing ? (
-            <>
-              <button
-                className="outline copy"
-                title="Copy image"
-                onClick={() => ed.copyImage()}
-              >
-                <Copy size={16} />
-                <span>Copy image</span>
-              </button>
-              <button
-                className="primary download"
-                title="Download"
-                onClick={() => M("Download")}
-              >
-                <Download size={17} />
-                <span>Download</span>
-              </button>
-            </>
-          ) : (
-            <button
-              className="primary download"
-              title="Save project"
-              onClick={() => ed.save()}
-            >
-              <FileDown size={17} />
-              <span>Save project</span>
-            </button>
-          )}
+          <button
+            className="outline copy"
+            title="Copy image"
+            onClick={() => ed.copyImage()}
+          >
+            <Copy size={16} />
+            <span>Copy image</span>
+          </button>
+          <button
+            className="primary download"
+            title="Download"
+            onClick={() => M("Download")}
+          >
+            <Download size={17} />
+            <span>Download</span>
+          </button>
         </header>
       )}
 
-      {ed && !ed.drawing && (
-        <Suspense fallback={<div className="welcome">Loading workspace…</div>}>
-          {ed.mode === "Notebook" ? (
-            <Notebook ed={ed} />
-          ) : ed.mode === "Board" ? (
-            <Board ed={ed} />
-          ) : ed.mode === "Website" ? (
-            <Website ed={ed} />
-          ) : (
-            <Motion ed={ed} key={ed.page.id} />
-          )}
-        </Suspense>
-      )}
-      <main hidden={!!ed && !ed.drawing}>
+      <main
+        hidden={!ed || ed.home}
+        className={ed?.page.locked ? "lockedPage" : ""}
+      >
         {ed && (
           <>
-            <nav>
-              {ed.mode === "Slides" && (
-                <button
-                  className={panel === "Deck" ? "chosen" : ""}
-                  onClick={() => go("Deck")}
-                >
-                  <Presentation size={22} />
-                  Deck
-                </button>
-              )}
+            <nav inert={ed.page.locked}>
               {Object.entries(tabs).map(([name, I]) => (
                 <button
                   key={name}
@@ -619,7 +648,7 @@ function Studio() {
               </button>
             </nav>
             {panel && (
-              <aside>
+              <aside inert={ed.page.locked}>
                 <div className="row panelTitle">
                   <h2>{panel}</h2>
                   <div className="grow" />
@@ -632,8 +661,6 @@ function Studio() {
                 <div className="stack panel" key={panel}>
                   {panel === "Skills" ? (
                     <Skills ed={ed} />
-                  ) : panel === "Deck" ? (
-                    <Slides ed={ed} present={() => V(true)} />
                   ) : (
                     <Panel {...{ ed, panel, newDesign, upload }} />
                   )}
@@ -647,7 +674,7 @@ function Studio() {
             if (panel && innerWidth <= 950) setPanel("");
           }}
         >
-          {ed && (
+          {ed && !ed.page.locked && (
             <div className="barArea">
               <Toolbar {...{ ed, go, upload }} />
             </div>
@@ -688,62 +715,23 @@ function Studio() {
             onPointerCancel={() => (drag.current = null)}
           >
             <div className="centre">
+              {ed?.pages.map((p, index) =>
+                p === ed.page ? null : (
+                  <PagePreview key={p.id} {...{ p, index, ed }} />
+                ),
+              )}
               <div
-                className="sheet"
-                style={{
-                  minWidth: Math.min(254, Math.max(220, innerWidth - 105)),
-                }}
+                className={"sheet active" + (ed?.page.hidden ? " omitted" : "")}
+                data-page={ed?.page.id}
+                style={{ order: ed?.index, width: ed ? ed.w * ed.zoom : 0 }}
               >
                 {ed && (
-                  <div className="row pageMeta">
-                    <button
-                      className="pageName"
-                      title="Rename artboard"
-                      onClick={() => {
-                        const name = prompt(
-                          "Artboard name",
-                          ed.page.name || "Page " + (ed.index + 1),
-                        );
-                        if (name) ed.metadata({ name });
-                      }}
-                    >
-                      {ed.page.name || "Page " + (ed.index + 1)}
-                    </button>
-                    <span>·</span>
-                    <button onClick={() => M("Resize")}>
-                      {ed.w} × {ed.h} px
-                    </button>
-                    <span className="grow" />
-                    {ed.mode === "Slides" && (
-                      <Icon
-                        icon={Presentation}
-                        title="Present slides"
-                        onClick={() => V(true)}
-                      />
-                    )}
-                    <Icon
-                      icon={SlidersHorizontal}
-                      title="Properties"
-                      active={inspector}
-                      onClick={() => B(!inspector)}
-                    />
-                    <Icon
-                      icon={CopyPlus}
-                      title="Duplicate page"
-                      onClick={() => ed.run(() => ed.changePage("copy"))}
-                    />
-                    <Icon
-                      icon={Trash2}
-                      title="Delete page"
-                      disabled={ed.currentSet.length === 1}
-                      onClick={() => ed.run(() => ed.changePage("delete"))}
-                    />
-                    <Icon
-                      icon={Plus}
-                      title="Insert blank page"
-                      onClick={() => ed.run(() => ed.changePage("add"))}
-                    />
-                  </div>
+                  <PageTitle
+                    ed={ed}
+                    p={ed.page}
+                    index={ed.index}
+                    toggle={() => M("Resize")}
+                  />
                 )}
                 <div
                   className="paper"
@@ -771,7 +759,7 @@ function Studio() {
                     />
                   )}
                 </div>
-                {ed && (
+                {ed && ed.index === ed.pages.length - 1 && (
                   <button
                     className="add"
                     onClick={() => ed.run(() => ed.changePage("add"))}
@@ -781,27 +769,27 @@ function Studio() {
                   </button>
                 )}
               </div>
+              {ed && ed.index !== ed.pages.length - 1 && (
+                <button
+                  className="add endAdd"
+                  style={{
+                    order: ed.pages.length,
+                    width: ed.pages.at(-1)!.w * ed.pageZoom(ed.pages.at(-1)!),
+                  }}
+                  onClick={() =>
+                    ed.run(async () => {
+                      await ed.changePage("goto", ed.pages.length - 1);
+                      await ed.changePage("add");
+                    })
+                  }
+                >
+                  <Plus size={16} />
+                  Add page
+                </button>
+              )}
             </div>
           </div>
-          {ed && pages && (
-            <div className="film">
-              {ed.pages.map((p, i) => (
-                <button
-                  className={i === ed.index ? "chosen" : ""}
-                  key={i}
-                  onClick={() => ed.run(() => ed.changePage("goto", i))}
-                >
-                  {p.thumb && <img src={p.thumb} />}
-                  {p.name || "Page " + (i + 1)}
-                </button>
-              ))}
-              <Icon
-                icon={Plus}
-                title="New page"
-                onClick={() => ed.run(() => ed.changePage("add"))}
-              />
-            </div>
-          )}
+          {ed && pages && <Film ed={ed} />}
           {ed && (
             <footer>
               <button
@@ -885,7 +873,7 @@ function Studio() {
             </footer>
           )}
         </article>
-        {ed && inspector && (
+        {ed && inspector && !ed.page.locked && (
           <div className="libraryPane inspector scrollable">
             <div className="row">
               <h2>Properties</h2>
@@ -900,7 +888,6 @@ function Studio() {
           </div>
         )}
       </main>
-      {ed && present && <Present ed={ed} close={() => V(false)} />}
       {modal &&
         ed &&
         (modal === "Commands" ? (

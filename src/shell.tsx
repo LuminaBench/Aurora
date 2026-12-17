@@ -1,86 +1,7 @@
 import { useState, useEffect, useRef } from "react";
-import {
-  Presentation,
-  PenTool,
-  BookOpen,
-  Network,
-  Clapperboard,
-  ChevronDown,
-  Check,
-  Star,
-  Globe,
-  Sparkles,
-} from "lucide-react";
+import { Star } from "lucide-react";
 import { Editor } from "./editor";
-import { modes } from "./project";
-import { Pop } from "./toolbar";
 import { Dialog, Icon } from "./controls";
-export const symbols = {
-  Design: PenTool,
-  Notebook: BookOpen,
-  Board: Network,
-  Slides: Presentation,
-  Website: Globe,
-  Motion: Clapperboard,
-};
-const details = [
-  "Graphics and illustrations",
-  "Notes, PDFs and study cards",
-  "Ideas, connections and tasks",
-  "Build and present a deck",
-  "Responsive page builder",
-  "Animation, video and audio",
-];
-export function Switcher({ ed, go }: { ed: Editor; go: (s: string) => void }) {
-  const Current = symbols[ed.mode];
-  return (
-    <Pop
-      title="Switch workspace"
-      className="switcher"
-      trigger={
-        <>
-          <Current size={16} />
-          <span>{ed.mode}</span>
-          <ChevronDown size={14} />
-        </>
-      }
-    >
-      {(close) => (
-        <div className="skillItems switchList" onClick={close}>
-          {modes.map((m, i) => {
-            const I = symbols[m];
-            return (
-              <button
-                className={ed.mode === m ? "chosen" : ""}
-                key={m}
-                onClick={() => ed.switch(m)}
-              >
-                <I size={18} />
-                <span>
-                  {m}
-                  <small>{details[i]}</small>
-                </span>
-                {ed.mode === m && <Check size={14} />}
-              </button>
-            );
-          })}
-          <hr />
-          <button
-            onClick={() => {
-              ed.switch("Design");
-              go("Skills");
-            }}
-          >
-            <Sparkles size={18} />
-            <span>
-              Skills<small>Tools and custom workflows</small>
-            </span>
-          </button>
-        </div>
-      )}
-    </Pop>
-  );
-}
 export function Commands({
   ed,
   go,
@@ -101,12 +22,10 @@ export function Commands({
     "Open project": open,
     "Save project": () => ed.save(),
     "New design": () => {
-      ed.switch("Design");
       modal("Blank design");
     },
     "Connect Codex": () => modal("AI connection"),
     "Local recovery": () => modal("Local recovery"),
-    ...Object.fromEntries(modes.map((m) => ["Open " + m, () => ed.switch(m)])),
     ...Object.fromEntries(
       [
         "Templates",
@@ -121,47 +40,61 @@ export function Commands({
       ].map((s) => [
         s,
         () => {
-          if (!ed.drawing) ed.switch("Design");
           go(s);
         },
       ]),
     ),
   };
-  if (ed.drawing)
-    Object.assign(commands, {
-      "Copy image": () => ed.copyImage(),
-      "Copy transparent PNG": () => ed.copyImage(false, true),
-      "Show rulers and guides": () => {
-        ed.guidesOn = !ed.guidesOn;
-        ed.tick();
-      },
-      Download: () => modal("Download"),
-      Resize: () => modal("Resize"),
-      "Add page": () => ed.run(() => ed.changePage("add")),
-      "Duplicate page": () => ed.run(() => ed.changePage("copy")),
-      "Select all": () =>
-        ed.select(ed.items.filter((o) => o.selectable && o.visible)),
-      ...(ed.lastExport
-        ? {
-            "Repeat last export": () =>
-              ed.run(() => ed.download(...ed.lastExport!)),
-          }
-        : {}),
-      ...(ed.clipboard
-        ? { "Paste in place": () => ed.run(() => ed.paste(true)) }
-        : {}),
-      ...(ed.active
-        ? {
-            "Copy selection as PNG": () => ed.copyImage(true),
-            "Duplicate selection": () => ed.run(() => ed.duplicate()),
-            "Delete selection": () => ed.remove(),
-            "Bring to front": () => {
-              ed.c.bringObjectToFront(ed.active!);
-              ed.commit();
-            },
-          }
-        : {}),
-    });
+  Object.assign(commands, {
+    "Copy image": () => ed.copyImage(),
+    "Copy transparent PNG": () => ed.copyImage(false, true),
+    "Show rulers and guides": () => {
+      ed.guidesOn = !ed.guidesOn;
+      ed.tick();
+    },
+    Download: () => modal("Download"),
+    Resize: () => modal("Resize"),
+    "Add page": () => ed.run(() => ed.changePage("add")),
+    "Duplicate page": () => ed.run(() => ed.changePage("copy")),
+    "Select all": () =>
+      ed.select(ed.items.filter((o) => o.selectable && o.visible)),
+    ...(ed.lastExport
+      ? {
+          "Repeat last export": () =>
+            ed.run(() => ed.download(...ed.lastExport!)),
+        }
+      : {}),
+    ...(ed.clipboard
+      ? { "Paste in place": () => ed.run(() => ed.paste(true)) }
+      : {}),
+    ...(ed.active
+      ? {
+          "Copy selection as PNG": () => ed.copyImage(true),
+          "Duplicate selection": () => ed.run(() => ed.duplicate()),
+          "Delete selection": () => ed.remove(),
+          "Bring to front": () => {
+            ed.c.bringObjectToFront(ed.active!);
+            ed.commit();
+          },
+        }
+      : {}),
+  });
+  if (ed.page.locked)
+    for (const action of [
+      "Templates",
+      "Text",
+      "Images",
+      "Elements",
+      "Draw",
+      "Layers",
+      "Charts",
+      "Properties",
+      "Skills",
+      "Resize",
+      "Select all",
+      "Paste in place",
+    ])
+      delete commands[action];
   const keys = [
     ...new Set([...ed.pinned, ...ed.recent, ...Object.keys(commands)]),
   ].filter((k) => commands[k] && k.toLowerCase().includes(q.toLowerCase()));
@@ -177,7 +110,7 @@ export function Commands({
   return (
     <Dialog title="Commands" close={close}>
       <input
-        placeholder="Find a tool, workspace or action"
+        placeholder="Find a tool or action"
         ref={input}
         value={q}
         onChange={(e) => {

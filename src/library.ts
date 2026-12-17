@@ -1,3 +1,4 @@
+import { layouts, buildLayout, Layout } from "./layouts";
 import { motifs } from "./motifs";
 import {
   FabricImage,
@@ -5,9 +6,6 @@ import {
   IText,
   Path,
   Rect,
-  Group,
-  Circle,
-  Polygon,
   StaticCanvas,
 } from "fabric";
 import { artwork } from "./art";
@@ -60,7 +58,7 @@ export function label(
   });
 }
 const cream = "#fff8ea";
-export const templates = [
+const originals = [
   [
     "Flux",
     "Poster",
@@ -145,8 +143,34 @@ export const templates = [
     "AMBIENT SESSIONS",
   ],
 ] as const;
-export type Template = (typeof templates)[number];
+export const templates = [
+  layouts[0],
+  originals[10],
+  layouts[1],
+  layouts[2],
+  originals[0],
+  layouts[4],
+  layouts[3],
+  originals[4],
+  layouts[5],
+  layouts[9],
+  layouts[6],
+  layouts[7],
+  layouts[8],
+  layouts[10],
+  layouts[11],
+  ...layouts.slice(12),
+  ...originals.filter((_, i) => ![0, 4, 10].includes(i)),
+];
+export type Template = Layout | (typeof originals)[number];
+export function templateSize(t: Template): [number, number] {
+  return typeof t[3] === "number" ? [t[3], t[4]] : [1600, 900];
+}
 export async function compose(t: Template) {
+  if (t.length === 5) {
+    await Promise.all(["Inter", "Instrument Serif"].map(loadFont));
+    return buildLayout(t);
+  }
   const [id, , title, font, size, color, caption] = t;
   await Promise.all([font, "Inter"].map(loadFont));
   const bg = await FabricImage.fromURL(artwork(id));
@@ -213,13 +237,15 @@ export async function compose(t: Template) {
   return objects;
 }
 export async function preview(t: Template) {
+  const [w, h] = templateSize(t),
+    ratio = 640 / Math.max(w, h);
   const sc = new StaticCanvas(undefined, {
-    width: 400,
-    height: 225,
+    width: Math.round(w * ratio),
+    height: Math.round(h * ratio),
     enableRetinaScaling: false,
     renderOnAddRemove: false,
   });
-  sc.setZoom(0.25);
+  sc.setZoom(ratio);
   sc.add(...(await compose(t)));
   sc.renderAll();
   const src = await new Promise<string>((ok, fail) =>
@@ -309,98 +335,3 @@ export const palette = [
   "#8561fa",
   "#fc71ce",
 ];
-export type Chart = { kind: string; data: string; color: string };
-export function chart(spec: Chart) {
-  const entries = spec.data
-    .trim()
-    .split("\n")
-    .slice(0, 16)
-    .map((row) => {
-      const cols = row.trim().split(/[,;\t ]+/),
-        num = Number(cols.pop());
-      return { name: cols.join(" ").slice(0, 16), value: num };
-    })
-    .filter((r) => r.name && Number.isFinite(r.value) && r.value >= 0);
-  const sum = entries.reduce((s, e) => s + e.value, 0);
-  if (!sum) throw Error("Use a label and a positive number on each line");
-  const objs: FabricObject[] = [
-    new Rect({
-      width: 800,
-      height: 500,
-      left: 400,
-      top: 250,
-      fill: "#ffffff",
-      rx: 22,
-      ry: 22,
-    }),
-  ];
-  const max = Math.max(...entries.map((e) => e.value)),
-    step = 700 / entries.length;
-  const points: { x: number; y: number }[] = [];
-  let a = -Math.PI / 2;
-  entries.forEach(({ name, value }, i) => {
-    const x = 50 + step * (i + 0.5),
-      h = (value / max) * 330,
-      y = 418 - h;
-    if (["Pie", "Donut"].includes(spec.kind)) {
-      const end = a + (value / sum) * 2 * Math.PI,
-        fill = i ? palette[3 + ((i - 1) % 9)] : spec.color;
-      const pts = [{ x: 263, y: 250 }];
-      for (let k = 0; k <= 100; k++)
-        pts.push({
-          x: 263 + 196 * Math.cos(a + ((end - a) * k) / 100),
-          y: 250 + 196 * Math.sin(a + ((end - a) * k) / 100),
-        });
-      objs.push(
-        new Polygon(pts, { fill, strokeWidth: 0 }),
-        new Circle({
-          radius: 8,
-          left: 506,
-          top: 59 + (i * 395) / entries.length,
-          fill,
-        }),
-        label(
-          name + "  " + value,
-          "Inter",
-          19,
-          536,
-          59 + (i * 395) / entries.length,
-          "#191824",
-        ).set({ originX: "left" }),
-      );
-      a = end;
-    } else {
-      if (spec.kind === "Bar")
-        objs.push(
-          new Rect({
-            left: x,
-            top: y + h / 2,
-            width: step * 0.69,
-            height: h,
-            rx: 8,
-            ry: 8,
-            fill: spec.color,
-          }),
-        );
-      else {
-        points.push({ x, y });
-        objs.push(new Circle({ radius: 9, left: x, top: y, fill: spec.color }));
-      }
-      const txt = label(name, "Inter", 21, x, 454, "#191824");
-      if (txt.width > step * 0.94) txt.scaleToWidth(step * 0.94);
-      objs.push(txt, label(String(value), "Inter", 20, x, y - 31, "#191824"));
-    }
-  });
-  if (spec.kind === "Donut")
-    objs.push(
-      new Circle({ left: 263, top: 250, radius: 107, fill: "#ffffff" }),
-    );
-  if (points.length > 1)
-    objs.push(
-      new Path(
-        points.map((p, i) => (i ? "L" : "M") + p.x + " " + p.y).join(""),
-        { stroke: spec.color, strokeWidth: 6, fill: null },
-      ),
-    );
-  return new Group(objs, { name: spec.kind + " chart", chart: spec } as any);
-}

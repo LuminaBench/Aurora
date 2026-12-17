@@ -8,6 +8,9 @@ test.beforeEach(async ({ page }) => {
   await expect(page.locator(".thumb img").first()).toBeVisible({
     timeout: 12000,
   });
+  await click(page, "Create Afterglow");
+  await page.locator(".upper-canvas").waitFor();
+  await click(page, "Templates");
   await expect(page.locator(".busy")).toHaveCount(0);
 });
 test.afterEach(async ({ page }) => expect(errors.get(page)).toEqual([]));
@@ -120,8 +123,8 @@ test("template, page resize, switch, draw, erase and edit chart", async ({
   await click(p, "Layers");
   await expect(p.locator(".layer")).toHaveCount(0);
   await click(p, "Charts");
-  await click(p, "Add chart");
-  await click(p, "Donut");
+  await click(p, "Bar");
+  await p.getByLabel("Chart type").selectOption("Donut");
   await click(p, "Update chart");
   await click(p, "Previous page");
   await click(p, "Next page");

@@ -261,10 +261,12 @@ function Adjust({ ed, o }: { ed: Editor; o: FabricImage }) {
     </>
   );
 }
+import { Options } from "./controls";
 function Paint({ ed }: { ed: Editor }) {
   const a = ed.active;
+  const hollow = !!a && !a.fill && !!a.stroke && !a.brushStroke && !a.symbol;
   const fill = a
-    ? (a.brushStroke && !a.ink) || a.symbol
+    ? (a.brushStroke && !a.ink) || a.symbol || hollow
       ? a.stroke
       : a.fill
     : ed.c.backgroundColor;
@@ -278,7 +280,7 @@ function Paint({ ed }: { ed: Editor }) {
   function apply(value: any) {
     if (a)
       ed.update(
-        (a.brushStroke && !a.ink) || a.symbol
+        (a.brushStroke && !a.ink) || a.symbol || hollow
           ? { stroke: value }
           : { fill: value },
       );
@@ -293,7 +295,9 @@ function Paint({ ed }: { ed: Editor }) {
   const desc = a?.symbol
     ? "Icon colour"
     : a
-      ? "Fill colour"
+      ? hollow
+        ? "Outline colour"
+        : "Fill colour"
       : "Background colour";
   return (
     <Pop
@@ -314,6 +318,29 @@ function Paint({ ed }: { ed: Editor }) {
       }
     >
       <b>{desc}</b>
+      {a &&
+        !a.symbol &&
+        !a.brushStroke &&
+        a.type !== "i-text" &&
+        a.type !== "textbox" && (
+          <Options
+            items={["Solid", "Hollow", "Both"]}
+            value={
+              hollow ? "Hollow" : a.stroke && a.strokeWidth ? "Both" : "Solid"
+            }
+            set={(kind) => {
+              const outline = kind !== "Solid";
+              ed.update({
+                fill: kind === "Hollow" ? null : a.fill || a.stroke || color,
+                stroke: outline
+                  ? a.stroke || (kind === "Both" ? "#16161d" : color)
+                  : null,
+                strokeWidth: outline ? a.strokeWidth || 4 : 0,
+                strokeLineJoin: "round",
+              });
+            }}
+          />
+        )}
       {a?.symbol && (
         <Slider
           title="Line weight"
@@ -352,12 +379,37 @@ function Paint({ ed }: { ed: Editor }) {
               </div>
               <Slider
                 title="Outline width"
+                min={hollow ? 1 : 0}
                 value={a.stroke ? a.strokeWidth : 0}
                 max={32}
                 set={(v) =>
                   ed.update({ strokeWidth: v, stroke: a.stroke || "#16161d" })
                 }
               />
+              {a.stroke && a.strokeWidth > 0 && (
+                <Options
+                  items={["Line", "Dash", "Dot"]}
+                  value={
+                    a.strokeDashArray
+                      ? a.strokeLineCap === "round"
+                        ? "Dot"
+                        : "Dash"
+                      : "Line"
+                  }
+                  set={(s) => {
+                    const v = a.strokeWidth;
+                    ed.update({
+                      strokeDashArray:
+                        s === "Line"
+                          ? null
+                          : s === "Dot"
+                            ? [0.01, v * 2.1]
+                            : [v * 3, v * 1.5],
+                      strokeLineCap: s === "Dot" ? "round" : "butt",
+                    });
+                  }}
+                />
+              )}
               {a instanceof Rect && (
                 <Slider
                   title="Corner radius"

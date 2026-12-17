@@ -1,3 +1,5 @@
+import { Charts } from "./charts-panel";
+import { Gallery } from "./home";
 import { motifGroups } from "./motifs";
 import { outline } from "./ink";
 import { registerFont } from "./library";
@@ -23,7 +25,7 @@ import {
   GripVertical,
 } from "lucide-react";
 import { FabricImage, IText, Group } from "fabric";
-import { templates, preview, shapes, Chart } from "./library";
+import { shapes } from "./library";
 import { Editor, Layer } from "./editor";
 import {
   SearchBox,
@@ -35,75 +37,25 @@ import {
   Swatch,
 } from "./controls";
 type Props = { ed: Editor };
-const images = new Map<string, string>();
 function Templates({ ed, newDesign }: { ed: Editor; newDesign: () => void }) {
-  const [q, set] = useState(""),
-    [kind, K] = useState("All"),
-    [, tick] = useState(0);
-  useEffect(() => {
-    let stop = false;
-    async function init() {
-      for (const t of templates) {
-        if (stop) return;
-        if (!images.has(t[0])) {
-          await new Promise((ok) => setTimeout(ok, 12));
-          images.set(t[0], await preview(t));
-          tick((x) => x + 1);
-        }
-      }
-    }
-    void init();
-    return () => {
-      stop = true;
-    };
-  }, []);
-  const list = templates.filter(
-    ([id, category]) =>
-      (kind === "All" || category === kind) &&
-      (id + " " + category).toLowerCase().includes(q.toLowerCase()),
-  );
+  const [q, Q] = useState(""),
+    [kind, K] = useState("All");
   return (
     <>
-      <SearchBox {...{ q, set }} placeholder="Search templates" />
-      <div className="chips">
-        {["All", "Social", "Poster", "Music"].map((s) => (
-          <button
-            key={s}
-            className={s === kind ? "chosen" : ""}
-            onClick={() => K(s)}
-          >
-            {s}
-          </button>
-        ))}
-      </div>
+      <SearchBox q={q} set={Q} placeholder="Search templates" />
       <button className="wide outline" onClick={newDesign}>
-        <Plus size={17} />
+        <Plus size={16} />
         Blank design
       </button>
-      <h3>
-        {kind === "All" && !q
-          ? "Featured templates"
-          : list.length + " templates"}
-      </h3>
-      <div className="templates">
-        {list.map((t) => (
-          <button
-            className="thumb"
-            aria-label={"Apply " + t[0] + " to this page"}
-            key={t[0]}
-            title={"Apply " + t[0] + " to this page"}
-            onClick={() => ed.run(() => ed.applyTemplate(t))}
-          >
-            {images.get(t[0]) && <img src={images.get(t[0])} alt={t[0]} />}
-          </button>
-        ))}
-      </div>
-      {!list.length && <p>Try another name or category.</p>}
+      <Gallery {...{ ed, q, kind, K }} />
     </>
   );
 }
 let symbols: Record<string, string> = {};
 function Elements({ ed }: Props) {
+  const [style, Style] = useState("Solid"),
+    [weight, W] = useState(4),
+    hollow = style === "Hollow";
   const [mode, M] = useState("Shapes"),
     [limit, N] = useState(80);
   useEffect(() => {
@@ -144,10 +96,19 @@ function Elements({ ed }: Props) {
         }
       />
       <div className="row">
-        <b>Insert colour</b>
+        {mode === "Shapes" ? (
+          <div className="grow">
+            <Options items={["Solid", "Hollow"]} value={style} set={Style} />
+          </div>
+        ) : (
+          <b>Insert colour</b>
+        )}
         <span className="grow" />
         <Swatch color={color} set={C} />
       </div>
+      {mode === "Shapes" && hollow && (
+        <Slider title="Outline width" min={1} max={16} value={weight} set={W} />
+      )}
       {mode === "Icons" ? (
         <>
           <div className="shapes">
@@ -214,10 +175,16 @@ function Elements({ ed }: Props) {
                     <button
                       key={n}
                       title={n}
-                      onClick={() => ed.addShape(n, color)}
+                      onClick={() => ed.addShape(n, color, hollow, weight)}
                     >
-                      <svg viewBox="-1 -1 102 102">
-                        <path d={shapes[n]} fill="currentColor" />
+                      <svg viewBox="-8 -8 116 116">
+                        <path
+                          d={shapes[n]}
+                          fill={hollow ? "none" : "currentColor"}
+                          stroke={hollow ? "currentColor" : "none"}
+                          strokeWidth={weight}
+                          strokeLinejoin="round"
+                        />
                       </svg>
                     </button>
                   ))}
@@ -396,6 +363,9 @@ function Draw({ ed }: Props) {
             />{" "}
             Straighten near-lines
           </label>
+          <p>
+            Hold <kbd>Shift</kbd> as you draw to make a straight line.
+          </p>
           <svg className="nib" viewBox="0 0 270 76" aria-label="Brush preview">
             <path
               fill={ed.ink}
@@ -431,51 +401,6 @@ function Draw({ ed }: Props) {
         onClick={() => ed.setTool(ed.tool === "Select" ? "Draw" : "Select")}
       >
         {ed.tool === "Select" ? "Resume drawing" : "Done drawing"}
-      </button>
-    </>
-  );
-}
-function Charts({ ed }: Props) {
-  const [spec, S] = useState<Chart>(
-    ed.active?.chart || {
-      kind: "Bar",
-      color: "#8062ff",
-      data: "Mon, 26\nTue, 61\nWed, 48\nThu, 80\nFri, 52",
-    },
-  );
-  useEffect(() => {
-    if (ed.active?.chart) S(ed.active.chart);
-  }, [ed.active]);
-  return (
-    <>
-      <Options
-        items={["Bar", "Line", "Pie", "Donut"]}
-        value={spec.kind}
-        set={(kind) => S({ ...spec, kind })}
-      />
-      <h3>Data</h3>
-      <p>
-        One label and value per line. You can paste two columns from a
-        spreadsheet.
-      </p>
-      <textarea
-        aria-label="Data"
-        rows={7}
-        value={spec.data}
-        onChange={(e) => S({ ...spec, data: e.target.value })}
-      />
-      <Colors color={spec.color} set={(color) => S({ ...spec, color })} />
-      <button
-        className="wide primary"
-        onClick={() => {
-          try {
-            ed.putChart(spec);
-          } catch (e) {
-            ed.toast((e as Error).message);
-          }
-        }}
-      >
-        {ed.active?.chart ? "Update chart" : "Add chart"}
       </button>
     </>
   );

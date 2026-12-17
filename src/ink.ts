@@ -72,8 +72,20 @@ export class StudioPen extends PencilBrush {
     super.onMouseDown(p, o);
   }
   onMouseMove(p: Point, o: Parameters<PencilBrush["onMouseMove"]>[1]) {
+    if (o.e.shiftKey && this.samples.length) {
+      // Fabric previews with _points. The pressure brush finalises from samples.
+      // Collapse both to the anchor even when Shift is pressed mid-stroke.
+      this.samples.splice(1);
+      const [x, y] = this.samples[0];
+      this._points = [new Point(x, y), new Point(x, y)];
+    }
     this.collect(p, o.e);
     super.onMouseMove(p, o);
+  }
+  onMouseUp(o: Parameters<PencilBrush["onMouseUp"]>[0]) {
+    if (o.e.shiftKey && this.samples.length > 2)
+      this.samples.splice(1, this.samples.length - 2);
+    return super.onMouseUp(o);
   }
   createPath() {
     const pts = this.samples;
