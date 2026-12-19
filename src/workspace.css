@@ -286,3 +286,67 @@
   );
   padding: 0 4px;
 }
+
+#app .homeRow button.startVideo {
+  color: var(--accent);
+  background: var(--wash);
+  border-radius: 18px;
+  padding: 0 13px;
+  min-height: 32px;
+  margin-left: 6px;
+}
+#app header .openVideo {
+  color: var(--strong);
+}
+@media (max-width: 1140px) {
+  #app header .openVideo {
+    display: none;
+  }
+}
+@media (max-width: 740px) {
+  .homeProjects span {
+    display: none;
+  }
+  #app .homeNav .homeProjects {
+    padding: 0 5px;
+  }
+  #app .homeRow button.startVideo {
+    padding: 0 7px;
+    gap: 4px;
+    margin: 0;
+  }
+}
+@media (max-width: 485px) {
+  #app .formats .homeRow {
+    flex-wrap: wrap;
+    gap: 3px;
+  }
+  #app .formats .homeRow h2 {
+    width: 100%;
+  }
+  #app .homeNav {
+    gap: 2px;
+  }
+  #app .homeNav .brand {
+    font-size: 0;
+  }
+}
+.printPreview {
+  height: 200px;
+  display: grid;
+  place-items: center;
+  background: var(--workspace);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.printInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+#app .printNote {
+  color: var(--muted);
+  line-height: 1.5;
+  min-height: 40px;
+  margin: 0;
+}

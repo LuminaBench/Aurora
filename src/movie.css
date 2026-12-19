@@ -1,0 +1,512 @@
+.movie {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--base);
+  z-index: 5;
+  overflow: hidden;
+  isolation: isolate;
+}
+.mvTop,
+.mvBody,
+.mvRail,
+.mvStack,
+.mvPlayer,
+.mvTools,
+.mvFormat,
+.mvKeys,
+.mvRow,
+.mvHeading,
+.mvGroup,
+.mvLibrary > div {
+  display: flex;
+  align-items: center;
+}
+.mvBody {
+  min-height: 0;
+  flex: 1;
+  align-items: stretch;
+}
+.mvTop {
+  flex: none;
+  min-height: 61px;
+  gap: 6px;
+  padding: 0 15px;
+  border-bottom: 1px solid var(--line);
+}
+.mvTop button {
+  height: 37px;
+}
+.mvTop i,
+.mvTools i {
+  height: 20px;
+  border-left: 1px solid var(--line);
+  margin: 0 6px;
+}
+#app .mvTop input {
+  background: none;
+  border-color: transparent;
+  font-weight: 600;
+  font-size: 14px;
+  max-width: min(340px, 30vw);
+  flex: 1;
+}
+#app .mvTop input:hover {
+  border-color: var(--border);
+}
+.mvRail {
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 6px;
+  border-right: 1px solid var(--line);
+  width: 76px;
+}
+.mvRail button {
+  flex-direction: column;
+  height: 58px;
+  width: 64px;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.mvRail button[aria-pressed="true"] {
+  background: var(--wash);
+  color: var(--accent);
+  font-weight: 650;
+}
+.mvPanel {
+  background: var(--panel);
+  width: 320px;
+  padding: 14px 16px 24px;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  min-height: 0;
+  border-right: 1px solid var(--line);
+  overscroll-behavior: contain;
+}
+#app .mvPanel h2 {
+  margin: 0;
+  font-size: 16px;
+}
+.mvPanel > .mvHeading {
+  margin-bottom: 15px;
+}
+.mvHeading,
+.mvRow {
+  justify-content: space-between;
+  gap: 8px;
+}
+.mvHeading strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mvHeading small {
+  text-transform: capitalize;
+  color: var(--muted);
+}
+.mvStack {
+  align-items: stretch;
+  gap: 14px;
+  flex-direction: column;
+}
+.mvStack > * {
+  flex: none;
+}
+#app .mvStack p,
+#app .mvPanel > p {
+  color: var(--muted);
+  line-height: 1.55;
+  font-size: 12px;
+  margin: 0;
+}
+.mvStack textarea {
+  width: 100%;
+  height: 80px;
+  padding: 9px;
+  resize: vertical;
+}
+#app .mvStack select {
+  font-size: 13px;
+}
+.mvGroup {
+  padding: 4px;
+  background: var(--field);
+  border-radius: 10px;
+  gap: 3px;
+}
+.mvGroup button {
+  flex: 1;
+}
+.mvPair,
+.mvPages {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+.mvPair button {
+  padding: 0 5px;
+}
+.mvTime {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.mvTime strong {
+  padding-top: 10px;
+}
+.mvTime input {
+  color: var(--strong);
+}
+.mvKeys {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.mvKeys button {
+  font-size: 11px;
+  min-height: 26px;
+}
+.mvFacts {
+  display: grid;
+  gap: 6px;
+  background: var(--field);
+  padding: 14px;
+  border-radius: 10px;
+}
+.mvFacts span {
+  font-size: 12px;
+  color: var(--muted);
+}
+.mvLibrary > div {
+  gap: 3px;
+  border-bottom: 1px solid var(--line);
+  padding: 5px 0;
+}
+.mvLibrary button:first-child {
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-start;
+  padding: 6px 3px;
+}
+.mvLibrary button img {
+  width: 47px;
+  border-radius: 5px;
+}
+.mvLibrary button span,
+.mvPages span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  max-width: 100%;
+  font-size: 12px;
+}
+.mvPages button {
+  display: grid;
+  grid-template-columns: 100%;
+  padding: 4px;
+  text-align: left;
+  gap: 6px;
+}
+.mvPages button div {
+  width: 100%;
+  position: relative;
+  aspect-ratio: 16/9;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  overflow: hidden;
+  background: var(--workspace);
+}
+.mvPages button div img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.mvPages svg {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  width: 21px;
+  height: 21px;
+  padding: 3px;
+  border-radius: 50%;
+  background: #181922cf;
+  color: #fff;
+}
+.mvScreen {
+  background: var(--workspace);
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+.mvFormat {
+  gap: 2px;
+  padding: 6px 18px;
+  min-height: 50px;
+  flex: none;
+}
+.mvFormat button {
+  font-size: 12px;
+  min-height: 30px;
+}
+.mvFormat small,
+.mvTools small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.mvStage {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  margin: 0 28px;
+}
+.mvStage canvas {
+  object-fit: contain;
+  max-height: 100%;
+  max-width: 100%;
+  cursor: pointer;
+  box-shadow: 0 6px 26px #0002;
+}
+.mvEmpty,
+.mvBusy > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.mvEmpty {
+  position: absolute;
+  inset: 0;
+  color: #f6f5ff;
+  text-shadow: 0 2px 5px #0008;
+}
+.mvEmpty strong {
+  font-size: 20px;
+  letter-spacing: -0.5px;
+}
+.mvEmpty button {
+  font-size: 12px;
+}
+.mvPlayer {
+  height: 58px;
+  justify-content: center;
+  gap: 7px;
+  font-variant-numeric: tabular-nums;
+}
+.mvPlayer output {
+  margin-left: 10px;
+  font-size: 12px;
+  font-weight: 550;
+}
+.mvPlayer span {
+  color: var(--muted);
+}
+#app .mvPlay {
+  border-radius: 50%;
+  background: var(--strong);
+  color: var(--base);
+  width: 36px;
+  height: 36px;
+}
+.mvBottom {
+  border-top: 1px solid var(--line);
+  position: relative;
+  flex: none;
+  display: flex;
+  min-height: 150px;
+  max-height: 60vh;
+  flex-direction: column;
+}
+.mvHandle {
+  position: absolute;
+  top: -5px;
+  height: 10px;
+  left: 0;
+  right: 0;
+  cursor: ns-resize;
+  touch-action: none;
+  z-index: 2;
+}
+.mvHandle:after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: calc(50% - 18px);
+  height: 3px;
+  width: 36px;
+  background: var(--border);
+  border-radius: 2px;
+}
+.mvHandle:hover:after {
+  background: var(--accent);
+}
+.mvTools {
+  padding: 4px 15px;
+  gap: 2px;
+  overflow: auto;
+  flex: none;
+}
+.mvBusy {
+  position: absolute;
+  inset: 0;
+  background: #0a0d1999;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+}
+.mvBusy > div {
+  min-width: 265px;
+  background: var(--panel);
+  padding: 30px;
+  gap: 18px;
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  border-radius: 17px;
+}
+.mvBusy svg {
+  animation: mvspin 0.9s linear infinite;
+}
+.mvBusy progress {
+  accent-color: var(--purple);
+}
+@keyframes mvspin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (max-width: 930px) {
+  .mvPanel {
+    width: 295px;
+    padding: 10px;
+  }
+  .mvRail {
+    width: 66px;
+  }
+  .mvRail button {
+    width: 58px;
+  }
+  .mvStage {
+    margin: 0 12px;
+  }
+  .mvTop button span {
+    display: none;
+  }
+}
+@media (max-width: 730px) {
+  .mvBody {
+    position: relative;
+    flex-direction: column;
+  }
+  .mvTop {
+    min-height: 50px;
+    padding: 0 6px;
+    gap: 3px;
+  }
+  .mvTop button {
+    padding: 0 8px;
+  }
+  .mvTop i,
+  .mvTop .grow,
+  .mvTools small,
+  .mvTools .grow {
+    display: none;
+  }
+  #app .mvTop input {
+    font-size: 12px;
+    padding: 0 3px;
+    max-width: none;
+  }
+  .mvTop .primary {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .mvRail {
+    height: 42px;
+    width: 100%;
+    flex-direction: row;
+    gap: 0;
+    padding: 3px;
+    border: none;
+  }
+  .mvRail button {
+    flex: 1;
+    flex-direction: row;
+    gap: 4px;
+    height: 100%;
+    padding: 0;
+    font-size: 11px;
+  }
+  .mvRail button svg {
+    width: 15px;
+  }
+  .mvPanel {
+    position: absolute;
+    top: 42px;
+    bottom: 0;
+    width: min(320px, 100vw);
+    z-index: 4;
+    box-shadow: var(--shadow);
+    padding: 0 12px 12px;
+  }
+  .mvPanel > .mvHeading {
+    position: sticky;
+    top: 0;
+    background: var(--panel);
+    padding: 6px 0;
+    z-index: 6;
+  }
+  .mvFormat {
+    padding: 1px 6px;
+    min-height: 34px;
+  }
+  .mvPlayer {
+    height: 42px;
+  }
+  .mvTools {
+    justify-content: space-evenly;
+    padding: 2px;
+  }
+  .mvBottom {
+    max-height: 42dvh;
+  }
+  .mvEmpty {
+    gap: 4px;
+  }
+  .mvEmpty strong {
+    font-size: 15px;
+  }
+  .mvEmpty > svg {
+    display: none;
+  }
+}
+@media (max-height: 580px) {
+  .mvBottom {
+    max-height: 38dvh;
+    min-height: 120px;
+  }
+  .mvFormat {
+    display: none;
+  }
+  .mvPlayer {
+    height: 38px;
+  }
+  .mvTop {
+    min-height: 43px;
+  }
+  .mvEmpty > svg,
+  .mvEmpty strong {
+    display: none;
+  }
+}
+.mvStage canvas {
+  touch-action: none;
+}

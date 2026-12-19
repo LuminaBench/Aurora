@@ -1,3 +1,4 @@
+import { toggleType } from "./typography";
 import { ContextMenu, contextualSelection, type MenuLocation } from "./context";
 import { BrandPanel } from "./brand";
 import { FramesPanel, placePhotos } from "./frames";
@@ -5,6 +6,18 @@ import { BulkPanel } from "./bulk";
 import { GalleryHorizontal, Palette } from "lucide-react";
 import { GuideSettings, Rulers } from "./layout-tools";
 import { PagePreview, PageTitle, Film } from "./pages";
+import { lazy, Suspense } from "react";
+import { Clapperboard, Library, Scaling, Printer } from "lucide-react";
+const PrintSetup = lazy(() =>
+  import("./print").then((m) => ({ default: m.PrintSetup })),
+);
+const VideoEditor = lazy(() => import("./movie"));
+const Projects = lazy(() =>
+  import("./projects").then((m) => ({ default: m.Projects })),
+);
+const Variants = lazy(() =>
+  import("./variants").then((m) => ({ default: m.Variants })),
+);
 import { Home } from "./home";
 import { Commands } from "./shell";
 import { Recovery, Inspector } from "./actions";
@@ -101,15 +114,39 @@ function Studio() {
     if (s === "Draw") ed?.setTool("Draw");
     else if (ed?.tool !== "Select") ed?.setTool("Select");
   }
+  const [footage, setFootage] = useState<File[]>([]);
+  function video(files: File[] = []) {
+    if (!ed || ed.busy) return;
+    ed.run(async () => {
+      if (ed.home) {
+        await ed.changePage("new", 0, 1920, 1080);
+        ed.title = "Untitled video";
+      }
+      setFootage(files);
+      ed.setTool("Select");
+      ed.c.discardActiveObject();
+      ed.capture();
+      M("Video");
+    });
+  }
   function openFiles(files: FileList | null) {
     if (!files?.length || !ed) return;
     const list = Array.from(files);
+    if (list.some((f) => /^(video|audio)\//.test(f.type))) {
+      video(list);
+      return;
+    }
     ed.run(async () => {
       if (ed.home && !/\.(aurora|json)$/i.test(list[0].name))
         await ed.changePage("new");
       for (const f of list)
-        if (/\.(aurora|json)$/i.test(f.name)) await ed.open(f);
-        else if (!ed.page.locked) await ed.importImage(f);
+        if (/\.(aurora|json)$/i.test(f.name)) {
+          await ed.open(f);
+          if (ed.suite.movie) {
+            setFootage([]);
+            M("Video");
+          }
+        } else if (!ed.page.locked) await ed.importImage(f);
     });
   }
   useLayoutEffect(() => {
@@ -217,6 +254,16 @@ function Studio() {
           e.preventDefault();
           file.current?.click();
         }
+        return;
+      }
+      if (
+        cmd &&
+        ["b", "i", "u"].includes(k) &&
+        ed.active instanceof IText &&
+        ed.active.isEditing
+      ) {
+        e.preventDefault();
+        toggleType(ed, ed.active, k);
         return;
       }
       if (cmd && k === "s") {
@@ -524,13 +571,15 @@ function Studio() {
         <Home
           ed={ed}
           open={() => file.current?.click()}
+          video={() => video()}
+          projects={() => M("Projects")}
           custom={newDesign}
           recovery={() => M("Local recovery")}
           light={light}
           theme={() => L(!light)}
         />
       )}
-      {ed && !ed.home && (
+      {ed && !ed.home && modal !== "Video" && (
         <header>
           <button
             className="brand"
@@ -569,6 +618,10 @@ function Studio() {
                   <FolderOpen />
                   Open project<kbd aria-hidden="true">⌘O</kbd>
                 </button>
+                <button onClick={() => M("Projects")}>
+                  <Library />
+                  My projects
+                </button>
                 <button onClick={() => ed.save()}>
                   <FileDown />
                   Save project<kbd aria-hidden="true">⌘S</kbd>
@@ -579,6 +632,21 @@ function Studio() {
                     Download
                   </button>
                 )}
+                <button onClick={() => M("Print setup")}>
+                  <Printer />
+                  Print setup
+                </button>
+                <button onClick={() => video()}>
+                  <Clapperboard />
+                  Video editor
+                </button>
+                <button
+                  disabled={ed.page.locked}
+                  onClick={() => M("Resize copies")}
+                >
+                  <Scaling />
+                  Resize copies
+                </button>
                 <button
                   disabled={ed.page.locked}
                   onClick={() => go("Bulk create")}
@@ -627,6 +695,14 @@ function Studio() {
               Resize
             </button>
           )}
+          <button
+            className="openVideo"
+            onClick={() => video()}
+            aria-label="Video"
+          >
+            <Clapperboard size={16} />
+            Video
+          </button>
           <i />
           <Icon
             title="Undo (⌘Z)"
@@ -698,7 +774,7 @@ function Studio() {
       )}
 
       <main
-        hidden={!ed || ed.home}
+        hidden={!ed || ed.home || modal === "Video"}
         className={ed?.page.locked ? "lockedPage" : ""}
       >
         {ed && (
@@ -1032,7 +1108,29 @@ function Studio() {
       </main>
       {modal &&
         ed &&
-        (modal === "Commands" ? (
+        (["Video", "Projects", "Resize copies", "Print setup"].includes(
+          modal,
+        ) ? (
+          <Suspense fallback={<div className="busy" />}>
+            {modal === "Print setup" ? (
+              <PrintSetup ed={ed} close={() => M("")} />
+            ) : modal === "Video" ? (
+              <VideoEditor
+                key={ed.projectKey}
+                ed={ed}
+                files={footage}
+                close={() => {
+                  setFootage([]);
+                  M("");
+                }}
+              />
+            ) : modal === "Projects" ? (
+              <Projects ed={ed} close={() => M("")} />
+            ) : (
+              <Variants ed={ed} close={() => M("")} />
+            )}
+          </Suspense>
+        ) : modal === "Commands" ? (
           <Commands
             ed={ed}
             go={go}

@@ -1,3 +1,10 @@
+import {
+  toggleType,
+  formatText,
+  selectedStyle,
+  paragraphList,
+} from "./typography";
+import { List, ListOrdered, Strikethrough } from "lucide-react";
 import { TextEffects, PhotoLooks } from "./effects";
 import { distribute } from "./actions";
 import { filters as imageFilters } from "fabric";
@@ -312,7 +319,9 @@ function Paint({ ed }: { ed: Editor }) {
   }
   const [end, E] = useState("#ff75ac");
   function apply(value: any) {
-    if (a)
+    if (a instanceof IText && typeof value === "string")
+      formatText(ed, a, { fill: value });
+    else if (a)
       ed.update(
         (a.brushStroke && !a.ink) || a.symbol || hollow
           ? { stroke: value }
@@ -466,7 +475,8 @@ function Paint({ ed }: { ed: Editor }) {
   );
 }
 function Typography({ ed, t }: { ed: Editor; t: IText }) {
-  const bold = Number(t.fontWeight) > 550 || t.fontWeight === "bold";
+  const style = selectedStyle(t);
+  const bold = Number(style.fontWeight) > 550 || style.fontWeight === "bold";
   return (
     <>
       <Pop
@@ -483,7 +493,7 @@ function Typography({ ed, t }: { ed: Editor; t: IText }) {
           <Fonts
             current={t.fontFamily}
             pick={(fontFamily) => {
-              ed.update({ fontFamily });
+              formatText(ed, t, { fontFamily });
               close();
             }}
           />
@@ -500,39 +510,62 @@ function Typography({ ed, t }: { ed: Editor; t: IText }) {
         onBlur={(e) => {
           const n = +e.target.value;
           if (n > 0 && n <= 2000 && n !== t.fontSize)
-            ed.update({ fontSize: n });
+            formatText(ed, t, { fontSize: n });
         }}
         onKeyDown={(e) => {
           if (e.key === "Enter") e.currentTarget.blur();
         }}
       />
-      <Icon
-        icon={Bold}
-        title="Bold"
-        active={bold}
-        onClick={() => ed.update({ fontWeight: bold ? 400 : 750 })}
-      />
-      <Icon
-        icon={Italic}
-        title="Italic"
-        active={t.fontStyle === "italic"}
-        onClick={() =>
-          ed.update({
-            fontStyle: t.fontStyle === "italic" ? "normal" : "italic",
-          })
-        }
-      />
-      <Icon
-        icon={Underline}
-        title="Underline"
-        active={t.underline}
-        onClick={() => ed.update({ underline: !t.underline })}
-      />
+      {(
+        [
+          [Bold, "Bold", "b", bold],
+          [Italic, "Italic", "i", style.fontStyle === "italic"],
+          [Underline, "Underline", "u", !!style.underline],
+        ] as const
+      ).map(([symbol, label, key, active]) => (
+        <Icon
+          key={key}
+          icon={symbol}
+          title={label}
+          active={active}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => toggleType(ed, t, key)}
+        />
+      ))}
       <Pop title="Text effects" trigger="Effects">
         <TextEffects ed={ed} t={t} />
       </Pop>
       <Pop title="Typography" trigger={<LetterText size={19} />}>
         <b>Typography</b>
+        <div className="row">
+          <Icon
+            icon={List}
+            title="Bulleted list"
+            active={t.text.startsWith("• ")}
+            onClick={() => paragraphList(ed, t, false)}
+          />
+          <Icon
+            icon={ListOrdered}
+            title="Numbered list"
+            active={/^\d+\. /.test(t.text)}
+            onClick={() => paragraphList(ed, t, true)}
+          />
+          <Icon
+            icon={Strikethrough}
+            title="Strikethrough"
+            active={!!style.linethrough}
+            onClick={() => toggleType(ed, t, "s")}
+          />
+          <button
+            className={t.direction === "rtl" ? "chosen" : ""}
+            onClick={() =>
+              ed.update({ direction: t.direction === "rtl" ? "ltr" : "rtl" })
+            }
+            data-tip="Right-to-left text direction"
+          >
+            RTL
+          </button>
+        </div>
         <div className="row">
           {[AlignLeft, AlignCenter, AlignRight].map((I, i) => {
             const textAlign = ["left", "center", "right"][i];

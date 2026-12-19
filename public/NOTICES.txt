@@ -590,3 +590,11 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 
+
+Mediabunny 1.66.8
+Copyright (c) 2026-present, Vanilagy and contributors
+Mozilla Public License 2.0
+The distribution includes the licence in THIRD-PARTY.md.
+The corresponding source is available from
+https://registry.npmjs.org/mediabunny/-/mediabunny-1.66.8.tgz
+and https://github.com/Vanilagy/mediabunny/tree/4a470008c6ec73c0ae614d7446e84374f78770ac

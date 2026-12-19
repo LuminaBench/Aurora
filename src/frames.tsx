@@ -702,6 +702,23 @@ function swapFrame(ed: Editor, from: FrameGroup, to: FrameGroup) {
 }
 
 // Decode the whole set first. A bad file must leave all of the frames unchanged.
+// Build a detached replacement so a failed batch cannot mutate its source page.
+export async function filledFrameJson(target: Layer, file: File) {
+  if (!readFrameMeta(target) || !isFrameEditable(target))
+    throw Error("Choose an unlocked photo frame.");
+  const { image, fileName } = await readValidatedImageFile(file);
+  const frame = rebuildFrame(
+    target as FrameGroup,
+    { imageName: fileName, bg: "#e8edf5" },
+    { newImage: image },
+  );
+  try {
+    return frame.toObject();
+  } finally {
+    frame.dispose();
+  }
+}
+
 export function placePhotos(ed: Editor, first: Layer, files: FileList | null) {
   if (
     !files?.length ||

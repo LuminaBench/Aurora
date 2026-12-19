@@ -13,7 +13,7 @@ const fonts = Object.keys(
   ),
 );
 const root = join(homedir(), "Downloads", "Aurora");
-const server = new McpServer({ name: "aurora", version: "3.1.0" });
+const server = new McpServer({ name: "aurora", version: "3.2.0" });
 const result = (text) => ({ content: [{ type: "text", text }] });
 const color = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 const px = z.number().min(1).max(8192);

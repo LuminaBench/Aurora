@@ -1,5 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import {
+  Clapperboard,
+  Library,
   Moon,
   Sun,
   FolderOpen,
@@ -190,6 +192,8 @@ export function Home({
   open,
   custom,
   recovery,
+  video,
+  projects,
   light,
   theme,
 }: {
@@ -197,6 +201,8 @@ export function Home({
   open: () => void;
   custom: () => void;
   recovery: () => void;
+  video: () => void;
+  projects: () => void;
   light: boolean;
   theme: () => void;
 }) {
@@ -235,6 +241,14 @@ export function Home({
           title={light ? "Dark mode" : "Light mode"}
           onClick={theme}
         />
+        <button
+          className="homeProjects"
+          aria-label="My projects"
+          onClick={projects}
+        >
+          <Library size={17} />
+          <span>My projects</span>
+        </button>
         <button className="outline" onClick={open}>
           <FolderOpen size={17} />
           Open project
@@ -277,6 +291,14 @@ export function Home({
         <section className="formats">
           <div className="homeRow">
             <h2>Start a design</h2>
+            <button
+              className="startVideo"
+              aria-label="Create video"
+              onClick={video}
+            >
+              <Clapperboard size={16} />
+              Video
+            </button>
             <span className="grow" />
             <button
               title="Swap width and height"

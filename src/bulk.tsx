@@ -1,3 +1,4 @@
+import { filledFrameJson } from "./frames";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FabricText, Group, IText } from "fabric";
 import {
@@ -591,6 +592,8 @@ export function BulkPanel({
   const [rawData, setRawData] = useState("");
   const [delimiterMode, setDelimiterMode] = useState<DelimiterMode>("auto");
   const [hasHeaders, setHasHeaders] = useState(true);
+  const [images, setImages] = useState<File[]>([]);
+  const [photoMap, setPhotoMap] = useState<Record<string, string>>({});
   const [mapping, setMapping] = useState<Record<string, string>>({});
   const [titleCol, setTitleCol] = useState("");
   const [status, setStatus] = useState<StatusMessage | null>(null);
@@ -602,12 +605,14 @@ export function BulkPanel({
     setMapping({});
     setRawData("");
     setBatch([]);
+    setImages([]);
     setTitleCol("");
   }, [ed.projectKey]);
 
   // Clear layer-specific direct mappings when navigating to a different page.
   useEffect(() => {
     setMapping({});
+    setPhotoMap({});
   }, [ed.page.id]);
 
   const parsed = useMemo(
@@ -658,7 +663,24 @@ export function BulkPanel({
   const matchedPlaceholderCount = placeholderTokens.filter(
     (p) => p.matched,
   ).length;
-  const totalBindings = activeDirectMap.size + matchedPlaceholderCount;
+  const frames = ed.items.flatMap((target, index) =>
+    target.selectable &&
+    target.visible &&
+    target.role === "photo-frame" &&
+    target.uid
+      ? [{ target, index, id: target.uid }]
+      : [],
+  );
+  const photoBindings = frames.flatMap((f) => {
+    const col = photoMap[f.id];
+    return col && parsed.headers[Number(col)] !== undefined
+      ? [{ ...f, col: Number(col) }]
+      : [];
+  });
+  const nameKey = (name: string) => name.trim().normalize("NFC").toLowerCase();
+  const byName = new Map(images.map((file) => [nameKey(file.name), file]));
+  const totalBindings =
+    activeDirectMap.size + matchedPlaceholderCount + photoBindings.length;
 
   const validTitleCol =
     titleCol !== "" &&
@@ -673,6 +695,15 @@ export function BulkPanel({
   const cappedByProjectLimit =
     parsed.rows.length > remainingSlots && remainingSlots > 0;
 
+  const missing = new Set<string>();
+  const used = new Set<File>();
+  for (const row of parsed.rows.slice(0, willGenerate))
+    for (const { col } of photoBindings) {
+      const name = row[col] ?? "";
+      const file = byName.get(nameKey(name));
+      if (file) used.add(file);
+      else missing.add(name.trim() || "(blank filename)");
+    }
   let disabledReason = "";
   if (ed.page.locked) {
     disabledReason = "Unlock the current page to generate pages.";
@@ -684,9 +715,22 @@ export function BulkPanel({
     disabledReason = "Add at least one data row below the headers.";
   } else if (remainingSlots === 0) {
     disabledReason = `Project limit reached (${MAX_PROJECT_PAGES} pages max).`;
-  } else if (totalBindings === 0) {
+  } else if (photoBindings.length && images.length !== byName.size) {
+    disabledReason = "Choose photos with unique filenames.";
+  } else if (missing.size) {
     disabledReason =
-      textLayers.length === 0
+      "Missing photos: " +
+      [...missing].slice(0, 3).join(", ") +
+      (missing.size > 3 ? " and " + (missing.size - 3) + " more" : "");
+  } else if (
+    [...used].some((f) => f.size > 15 * 1024 * 1024) ||
+    [...used].reduce((n, f) => n + f.size, 0) > 64 * 1024 * 1024
+  ) {
+    disabledReason = "Choose up to 64 MB of photos, 15 MB each.";
+  } else if (totalBindings === 0) {
+    disabledReason = frames.length
+      ? "Map a frame to a filename column or connect a text layer."
+      : textLayers.length === 0
         ? "Add an editable text layer on this page first."
         : "Map a text layer to a column or add matching {{placeholders}}.";
   }
@@ -754,10 +798,21 @@ export function BulkPanel({
         return;
       }
 
+      const replacements = new Map<string, any>();
       const generated: Page[] = [];
       for (let i = 0; i < count; i++) {
         const row = parsed.rows[i];
         const clonedJson = structuredClone(templateJson);
+        for (const { target, col, index, id } of photoBindings) {
+          const name = nameKey(row[col] ?? "");
+          const key = JSON.stringify([id, name]);
+          if (!replacements.has(key))
+            replacements.set(
+              key,
+              await filledFrameJson(target, byName.get(name)!),
+            );
+          clonedJson.objects[index] = structuredClone(replacements.get(key));
+        }
         applyRowToJson(
           clonedJson.objects,
           row,
@@ -1014,6 +1069,53 @@ export function BulkPanel({
         </section>
       )}
 
+      {frames.length > 0 && (
+        <section className="bulkPanel-section">
+          <div className="bulkPanel-head">
+            <span className="bulkPanel-label">Map photos by filename</span>
+          </div>
+          <p>
+            Choose local photos. Use filenames including the extension in your
+            spreadsheet.
+          </p>
+          <input
+            aria-label="Batch photos"
+            type="file"
+            accept="image/png,image/jpeg,image/webp,image/avif,image/gif"
+            multiple
+            style={{ maxWidth: "100%" }}
+            onChange={(e) => setImages(Array.from(e.currentTarget.files ?? []))}
+          />
+          <div className="bulkPanel-mapList">
+            {frames.map(({ target, id }, i) => (
+              <div className="bulkPanel-mapRow" key={id}>
+                <span className="bulkPanel-mapName">
+                  {i + 1}. {target.name || "Frame"}
+                </span>
+                <select
+                  aria-label={"Photo column for frame " + (i + 1)}
+                  value={photoMap[id] ?? ""}
+                  onChange={(e) =>
+                    setPhotoMap({ ...photoMap, [id]: e.target.value })
+                  }
+                >
+                  <option value="">Keep photo</option>
+                  {parsed.headers.map((h, i) => (
+                    <option key={i} value={i}>
+                      {h}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ))}
+          </div>
+          {photoBindings.length > 0 && (
+            <span className="bulkPanel-meta">
+              {used.size} matching photos · {missing.size} missing
+            </span>
+          )}
+        </section>
+      )}
       <section className="bulkPanel-section">
         <div className="bulkPanel-head">
           <span className="bulkPanel-label">Map text layers</span>

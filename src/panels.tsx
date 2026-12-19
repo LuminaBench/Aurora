@@ -564,11 +564,31 @@ function Draw({ ed }: Props) {
 }
 function LayersPanel({ ed }: Props) {
   const drag = useRef<Layer | null>(null);
+  const [query, find] = useState("");
+  const [renaming, rename] = useState("");
+  const layers = ed.items.filter((o) =>
+    [
+      o.name,
+      o.type,
+      o instanceof IText ? o.text : "",
+      o.role,
+      o.visible ? "visible" : "hidden",
+      o.selectable ? "unlocked" : "locked",
+    ]
+      .join(" ")
+      .toLowerCase()
+      .includes(query.trim().toLowerCase()),
+  );
   return (
     <>
-      <p>Drag to reorder. Shift-click to select multiple layers.</p>
+      <SearchBox q={query} set={find} placeholder="Search layers or text" />
+      <p>
+        Drag to reorder. Double-click a name to rename. Shift-click to select
+        multiple layers.
+      </p>
+      {!layers.length && query && <p>No matching layers.</p>}
       <div className="layerList">
-        {ed.items
+        {layers
           .slice()
           .reverse()
           .map((o, i) => {
@@ -584,8 +604,13 @@ function LayersPanel({ ed }: Props) {
             return (
               <div
                 className={"row layer " + (selected ? "chosen" : "")}
-                key={i}
-                draggable
+                key={o.uid || i}
+                draggable={
+                  !ed.page.locked && o.selectable && renaming !== o.uid
+                }
+                onDragEnd={() => {
+                  drag.current = null;
+                }}
                 onDragStart={() => (drag.current = o)}
                 onDragOver={(e) => e.preventDefault()}
                 onDrop={(e) => {
@@ -599,29 +624,49 @@ function LayersPanel({ ed }: Props) {
                 }}
               >
                 <GripVertical size={14} />
-                <button
-                  className="grow"
-                  onDoubleClick={() => {
-                    const name = prompt("Layer name", o.name || o.type);
-                    if (name) ed.update({ name }, o);
-                  }}
-                  disabled={!o.selectable || !o.visible}
-                  onClick={(e) => {
-                    const current = ed.c.getActiveObjects();
-                    ed.select(
-                      !e.shiftKey
-                        ? [o]
-                        : selected
-                          ? current.filter((x) => x !== o)
-                          : [...current, o],
-                    );
-                  }}
-                >
-                  <I size={16} />
-                  <span>
-                    {o.name || (o instanceof IText ? o.text : o.type)}
-                  </span>
-                </button>
+                {renaming && renaming === o.uid ? (
+                  <input
+                    autoFocus
+                    className="grow"
+                    maxLength={80}
+                    aria-label="Layer name"
+                    defaultValue={o.name || o.type}
+                    onFocus={(e) => e.currentTarget.select()}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") e.currentTarget.blur();
+                      if (e.key === "Escape") {
+                        e.currentTarget.value = "";
+                        e.currentTarget.blur();
+                      }
+                    }}
+                    onBlur={(e) => {
+                      const name = e.target.value.trim();
+                      rename("");
+                      if (name && name !== o.name) ed.update({ name }, o);
+                    }}
+                  />
+                ) : (
+                  <button
+                    className="grow"
+                    onDoubleClick={() => rename(o.uid || "")}
+                    disabled={!o.selectable || !o.visible}
+                    onClick={(e) => {
+                      const current = ed.c.getActiveObjects();
+                      ed.select(
+                        !e.shiftKey
+                          ? [o]
+                          : selected
+                            ? current.filter((x) => x !== o)
+                            : [...current, o],
+                      );
+                    }}
+                  >
+                    <I size={16} />
+                    <span>
+                      {o.name || (o instanceof IText ? o.text : o.type)}
+                    </span>
+                  </button>
+                )}
                 <Icon
                   title={o.selectable ? "Lock" : "Unlock"}
                   icon={o.selectable ? LockOpen : Lock}
@@ -637,6 +682,7 @@ function LayersPanel({ ed }: Props) {
                 />
                 <Icon
                   title="Delete layer"
+                  disabled={!o.selectable || !!ed.page.locked}
                   icon={Trash2}
                   onClick={() => {
                     ed.c.discardActiveObject();

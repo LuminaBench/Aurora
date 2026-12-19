@@ -1,5 +1,7 @@
 # Design editor research and scope
 
+This comparison records the static editor before the video release. See the [current feature guide](../README.md) for updates including photo columns, print preparation and local projects.
+
 Aurora focuses on creating, editing and exporting static designs on the user's device. The benchmark for this pass was an end-to-end task. Can someone turn a list of attendees into individual badges, keep the source design editable, and download only the new badges?
 
 The review covered the open Canva editor's File menu, guide options, Elements, Text, drawing tools, page controls and navigation. The linked public help pages below cover workflows that would have required changing a live design or using a paid feature to try in full. The artwork, template layouts and implementation in Aurora are independent. The review covers the graphic editor and makes no claim of full feature parity.
@@ -25,7 +27,7 @@ The review covered the open Canva editor's File menu, guide options, Elements, T
 4. Save the project, reopen it and edit one badge. In a fresh run, undo immediately after generation to restore the single page.
 5. Try the same sequence after the production service worker has finished caching and the browser is offline.
 
-## Next priorities
+## Priorities identified in the review
 
 - **Photos in bulk designs.** Match a local folder of images to frame fields by filename. Preview missing and duplicate filenames before making pages.
 - **Print handoff.** Add a bleed preview, trim marks and vector-aware PDF output. Verify page boxes and font handling against print fixtures.

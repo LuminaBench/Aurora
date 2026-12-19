@@ -138,6 +138,9 @@ export function dataURL(file: Blob) {
 }
 export function usedFonts(json: any, set = new Set<string>()) {
   if (json?.fontFamily) set.add(json.fontFamily);
+  if (Array.isArray(json?.styles))
+    for (const run of json.styles)
+      if (run?.style?.fontFamily) set.add(run.style.fontFamily);
   json?.objects?.forEach((o: any) => usedFonts(o, set));
   return [...set];
 }
@@ -385,6 +388,7 @@ export class Editor {
       if (!o.uid || this.items.some((v) => v !== o && v.uid === o.uid))
         o.uid = uid();
     });
+    c.on("text:selection:changed", () => this.tick());
     c.on("selection:created", () => this.tick());
     c.on("selection:updated", () => this.tick());
     c.on("selection:cleared", () => this.tick());
@@ -525,7 +529,16 @@ export class Editor {
   }
   capture(immediate = true) {
     clearTimeout(this.thumbTimer);
-    this.setPage({ ...this.page, json: this.c.toObject() });
+    const json = this.c.toObject();
+    // Fabric temporarily disables selection while its text input is open.
+    // Checkpoints and undo must not turn that transient state into a lock.
+    if (this.active instanceof IText && this.active.isEditing) {
+      const editing = json.objects.find(
+        (obj: Layer) => obj.uid === this.active?.uid,
+      );
+      if (editing) editing.selectable = true;
+    }
+    this.setPage({ ...this.page, json });
     const page = this.page;
     const refresh = () => {
       if (this.page !== page) return;
@@ -1057,6 +1070,10 @@ export class Editor {
   async open(file: File) {
     const raw = unpack(await file.text());
     const suite = raw.version === 2 ? parseSuite(raw.suite) : newSuite();
+    if (suite.movie !== undefined) {
+      const { readMovie } = await import("./sequence");
+      suite.movie = readMovie(suite.movie);
+    }
     for (const [name, src] of Object.entries(suite.fonts))
       await registerFont(name, src);
 
