@@ -7,11 +7,16 @@ export async function stage(p: Page, ratio = 1) {
     enableRetinaScaling: false,
     renderOnAddRemove: false,
   });
-  await preload(p.json);
-  await sc.loadFromJSON(p.json);
-  sc.setZoom(ratio);
-  sc.renderAll();
-  return sc;
+  try {
+    await preload(p.json);
+    await sc.loadFromJSON(p.json);
+    sc.setZoom(ratio);
+    sc.renderAll();
+    return sc;
+  } catch (e) {
+    await sc.dispose();
+    throw e;
+  }
 }
 export async function renderPage(p: Page, width = 1600) {
   const sc = await stage(p, width / Math.max(p.w, p.h));

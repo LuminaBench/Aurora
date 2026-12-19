@@ -1,0 +1,728 @@
+.brandPanel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  color: var(--text);
+  --bk-checker-a: #7c7f91;
+  --bk-checker-b: #636678;
+}
+
+#app.light .brandPanel {
+  --bk-checker-a: #bfc2cf;
+  --bk-checker-b: #a2a6b6;
+}
+
+#app.contrast .brandPanel {
+  --bk-checker-a: #8d8f9f;
+  --bk-checker-b: #6e7080;
+}
+
+.brandPanel .bk-top {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.brandPanel .bk-hint {
+  font-size: 0.72rem;
+  color: var(--muted);
+  text-align: center;
+  min-height: 1.2em;
+}
+
+.brandPanel .bk-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 13px;
+  border-top: 1px solid var(--line);
+  min-width: 0;
+}
+
+.brandPanel .bk-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.brandPanel .bk-header h3 {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--strong);
+  white-space: nowrap;
+}
+
+.brandPanel .bk-count {
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 1px 6px;
+  line-height: 1.35;
+}
+
+.brandPanel .bk-link {
+  min-height: 24px;
+  padding: 0 7px;
+  gap: 4px;
+  font-size: 0.72rem;
+  font-weight: 550;
+  color: var(--muted);
+  border-radius: 6px;
+}
+
+.brandPanel .bk-link:hover:not(:disabled) {
+  color: var(--strong);
+  background: var(--hover);
+}
+
+.brandPanel .bk-link.active {
+  color: var(--accent);
+  background: var(--wash);
+}
+
+.brandPanel .bk-empty {
+  font-size: 0.75rem;
+  line-height: 1.45;
+  color: var(--muted);
+  padding: 6px 2px;
+}
+
+.brandPanel .bk-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* Palette Swatches */
+.brandPanel .bk-swatchGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.brandPanel .bk-swatchCard {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  padding: 4px;
+  min-height: 0;
+  border-radius: 8px;
+  background: var(--field);
+  border: 1px solid var(--line);
+  min-width: 0;
+  transition:
+    border-color 0.13s,
+    background 0.13s;
+}
+
+.brandPanel .bk-swatchCard:hover:not(:disabled) {
+  border-color: var(--border);
+  background: var(--hover);
+}
+
+.brandPanel .bk-swatchCard.selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.brandPanel .bk-chip {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1.35;
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 1px #00000024;
+}
+
+#app.light .brandPanel .bk-chip {
+  box-shadow: inset 0 0 0 1px #0000001a;
+}
+
+.brandPanel .bk-chipMark {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+}
+
+.brandPanel .bk-chipMark.light {
+  background: #0000004d;
+  color: #ffffff;
+}
+
+.brandPanel .bk-chipMark.dark {
+  background: #ffffff99;
+  color: #16142e;
+}
+
+.brandPanel .bk-chipLabel {
+  font-size: 0.65625rem;
+  font-weight: 500;
+  color: var(--text);
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Inline color editor & add form */
+.brandPanel .bk-editor,
+.brandPanel .bk-addColor {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 9px;
+  background: var(--field);
+  border: 1px solid var(--line);
+}
+
+.brandPanel .bk-editor {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+}
+
+.brandPanel .bk-editor label.swatch,
+.brandPanel .bk-addColor label.swatch {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+}
+
+.brandPanel .bk-hexInput {
+  width: 82px;
+  flex: 1 1 70px;
+  height: 28px;
+  padding: 0 7px;
+  font-size: 0.74rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+  border-radius: 6px;
+  background: var(--panel);
+}
+
+.brandPanel .bk-textInput {
+  height: 28px;
+  padding: 0 8px;
+  font-size: 0.74rem;
+  border-radius: 6px;
+  background: var(--panel);
+}
+
+.brandPanel .bk-iconBtn {
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.brandPanel .bk-iconBtn svg {
+  width: 14px;
+  height: 14px;
+}
+
+.brandPanel .bk-addBtn {
+  min-height: 28px;
+  padding: 0 9px;
+  gap: 4px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  border-radius: 6px;
+  background: var(--wash);
+  color: var(--accent);
+}
+
+.brandPanel .bk-addBtn:hover:not(:disabled) {
+  background: var(--purple);
+  color: #ffffff;
+}
+
+.brandPanel .bk-danger:hover:not(:disabled) {
+  color: #ff6174;
+  border-color: color-mix(in srgb, #ff6174 45%, var(--border));
+}
+
+#app.light .brandPanel .bk-danger:hover:not(:disabled) {
+  color: #c8253a;
+  border-color: color-mix(in srgb, #c8253a 45%, var(--border));
+}
+
+/* Document colors */
+.brandPanel .bk-docGrid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.brandPanel .bk-docChipWrap {
+  position: relative;
+  min-width: 0;
+}
+
+.brandPanel .bk-docChip {
+  width: 100%;
+  aspect-ratio: 1;
+  min-height: 0;
+  padding: 0;
+  border-radius: 7px;
+  box-shadow: inset 0 0 0 1px #00000029;
+}
+
+#app.light .brandPanel .bk-docChip {
+  box-shadow: inset 0 0 0 1px #0000001e;
+}
+
+.brandPanel .bk-docChip:hover:not(:disabled) {
+  box-shadow:
+    inset 0 0 0 1px #00000029,
+    0 0 0 1.5px var(--accent);
+}
+
+.brandPanel .bk-docCheck {
+  display: grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 999px;
+}
+
+.brandPanel .bk-docCheck.light {
+  background: #00000059;
+  color: #ffffff;
+}
+
+.brandPanel .bk-docCheck.dark {
+  background: #ffffffaa;
+  color: #16142e;
+}
+
+.brandPanel .bk-docSave {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 15px;
+  height: 15px;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--strong);
+  border: 1px solid var(--border);
+  box-shadow: 0 1px 3px #0003;
+  opacity: 0.9;
+}
+
+.brandPanel .bk-docSave:hover:not(:disabled) {
+  background: var(--purple);
+  color: #ffffff;
+  border-color: var(--purple);
+  opacity: 1;
+}
+
+/* Typography */
+.brandPanel .bk-toggleCheck {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.72rem;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.brandPanel .bk-toggleCheck input {
+  margin: 0;
+}
+
+.brandPanel .bk-styles {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.brandPanel .bk-styleCard {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 9px;
+  border-radius: 9px;
+  background: var(--field);
+  border: 1px solid var(--line);
+  min-width: 0;
+}
+
+.brandPanel .bk-styleCard.open {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+}
+
+.brandPanel .bk-styleHead {
+  display: flex;
+  min-width: 0;
+}
+
+.brandPanel .bk-stylePreviewBtn {
+  width: 100%;
+  min-height: 0;
+  padding: 4px 5px;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 3px;
+  text-align: left;
+  border-radius: 6px;
+  min-width: 0;
+}
+
+.brandPanel .bk-styleMeta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.brandPanel .bk-styleSpec {
+  font-weight: 450;
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.brandPanel .bk-styleSample {
+  width: 100%;
+  color: var(--strong);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.25;
+}
+
+.brandPanel .bk-role-heading {
+  font-size: 1.15rem;
+  letter-spacing: -0.025em;
+}
+
+.brandPanel .bk-role-subheading {
+  font-size: 0.92rem;
+  letter-spacing: -0.015em;
+}
+
+.brandPanel .bk-role-body {
+  font-size: 0.8rem;
+}
+
+.brandPanel .bk-styleActions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+
+.brandPanel .bk-miniBtn {
+  min-height: 25px;
+  padding: 0 8px;
+  gap: 4px;
+  font-size: 0.72rem;
+  font-weight: 550;
+  border-radius: 6px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  color: var(--text);
+}
+
+.brandPanel .bk-miniBtn:hover:not(:disabled) {
+  background: var(--hover);
+  border-color: var(--border);
+  color: var(--strong);
+}
+
+.brandPanel .bk-styleEditor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.brandPanel .bk-fontPick {
+  width: 100%;
+  min-height: 30px;
+  padding: 0 9px;
+  justify-content: space-between;
+  font-size: 0.8rem;
+  border-radius: 7px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+}
+
+.brandPanel .bk-fontPick span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.brandPanel .bk-weights {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 3px;
+  padding: 3px;
+  border-radius: 7px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+
+.brandPanel .bk-weights button {
+  min-height: 24px;
+  padding: 0 2px;
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+  border-radius: 5px;
+  color: var(--muted);
+}
+
+.brandPanel .bk-weights button.picked {
+  background: var(--wash);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* Logos */
+.brandPanel .bk-uploadBtn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 26px;
+  padding: 0 8px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--wash);
+  border-radius: 6px;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.brandPanel .bk-uploadBtn:hover:not(.disabled) {
+  background: var(--purple);
+  color: #ffffff;
+}
+
+.brandPanel .bk-uploadBtn.disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.brandPanel .bk-uploadBtn:focus-within,
+.brandPanel .bk-logoDrop:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.brandPanel .bk-uploadBtn input,
+.brandPanel .bk-logoDrop input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+
+.brandPanel .bk-uploadBtn.disabled input {
+  cursor: default;
+}
+
+.brandPanel .bk-logoGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.brandPanel .bk-logoCard {
+  display: flex;
+  flex-direction: column;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--field);
+  overflow: hidden;
+  min-width: 0;
+}
+
+.brandPanel .bk-logoThumb {
+  width: 100%;
+  height: 70px;
+  min-height: 0;
+  padding: 8px;
+  border-radius: 0;
+  background-color: var(--bk-checker-a);
+  background-image:
+    linear-gradient(45deg, var(--bk-checker-b) 25%, transparent 25%),
+    linear-gradient(-45deg, var(--bk-checker-b) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, var(--bk-checker-b) 75%),
+    linear-gradient(-45deg, transparent 75%, var(--bk-checker-b) 75%);
+  background-size: 12px 12px;
+  background-position:
+    0 0,
+    0 6px,
+    6px -6px,
+    -6px 0;
+  transition: filter 0.13s;
+}
+
+.brandPanel .bk-logoThumb:hover:not(:disabled) {
+  filter: brightness(1.06);
+  background-color: var(--bk-checker-a);
+}
+
+.brandPanel .bk-logoThumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.brandPanel .bk-logoFooter {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 5px 5px 7px;
+  border-top: 1px solid var(--line);
+  min-width: 0;
+}
+
+.brandPanel .bk-logoName {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.7rem;
+  font-weight: 500;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.brandPanel .bk-logoInput {
+  flex: 1;
+  min-width: 0;
+  height: 22px;
+  padding: 0 5px;
+  font-size: 0.7rem;
+  border-radius: 4px;
+  background: var(--panel);
+}
+
+.brandPanel .bk-logoBtns {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  flex: none;
+}
+
+.brandPanel .bk-miniIcon {
+  min-width: 22px;
+  min-height: 22px;
+  padding: 0;
+  border-radius: 5px;
+  color: var(--muted);
+}
+
+.brandPanel .bk-miniIcon:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--strong);
+}
+
+.brandPanel .bk-logoDrop {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 16px 10px;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  background: var(--field);
+  color: var(--text);
+  font-size: 0.78rem;
+  font-weight: 550;
+  text-align: center;
+  cursor: pointer;
+  overflow: hidden;
+  transition:
+    border-color 0.13s,
+    background 0.13s;
+}
+
+.brandPanel .bk-logoDrop:hover {
+  border-color: var(--accent);
+  background: var(--soft);
+  color: var(--accent);
+}
+
+.brandPanel .bk-logoDrop small {
+  font-size: 0.68rem;
+  font-weight: 450;
+  color: var(--muted);
+}
+
+/* Status feedback */
+.brandPanel .bk-status {
+  min-height: 1.4em;
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--muted);
+  text-align: center;
+}
+
+/* Responsive narrow sidebar (<= 660px) */
+@media (max-width: 660px) {
+  .brandPanel .bk-swatchGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .brandPanel .bk-docGrid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .brandPanel .bk-styleMeta {
+    flex-direction: column;
+    gap: 1px;
+  }
+
+  .brandPanel .bk-logoGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Contrast mode reinforcements */
+#app.contrast .brandPanel .bk-swatchCard,
+#app.contrast .brandPanel .bk-styleCard,
+#app.contrast .brandPanel .bk-logoCard,
+#app.contrast .brandPanel .bk-editor,
+#app.contrast .brandPanel .bk-addColor,
+#app.contrast .brandPanel .bk-docSave {
+  border-color: var(--border);
+}
+
+#app.contrast .brandPanel .bk-chip,
+#app.contrast .brandPanel .bk-docChip {
+  box-shadow: inset 0 0 0 1px var(--strong);
+}

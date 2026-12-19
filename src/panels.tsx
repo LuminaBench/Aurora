@@ -1,3 +1,4 @@
+import { TablesPanel } from "./tables";
 import { Charts } from "./charts-panel";
 import { Gallery } from "./home";
 import { motifGroups } from "./motifs";
@@ -32,6 +33,7 @@ import {
   Fonts,
   Colors,
   Slider,
+  Range,
   Icon,
   Options,
   Swatch,
@@ -92,13 +94,13 @@ const shapeGroups = Object.entries({
   ...motifGroups,
 });
 let symbols: Record<string, string> = {};
-function Elements({ ed }: Props) {
+function Elements({ ed, initialMode }: Props & { initialMode: string }) {
   const [style, Style] = useState("Solid"),
     [weight, W] = useState(4),
     [iconWeight, IconWeight] = useState(1.8),
     [topic, Topic] = useState("Popular"),
     hollow = style === "Hollow";
-  const [mode, M] = useState("Shapes"),
+  const [mode, M] = useState(initialMode),
     [limit, N] = useState(80);
   useEffect(() => {
     if (!Object.keys(symbols).length)
@@ -150,18 +152,30 @@ function Elements({ ed }: Props) {
     const panel = top.current?.closest(".panel");
     if (panel) panel.scrollTop = 0;
   }, [mode, q, topic]);
+  const tabs = (
+    <Options
+      items={["Shapes", "Icons", "Tables"]}
+      value={mode}
+      set={(s) => {
+        M(s);
+        set("");
+        N(80);
+      }}
+    />
+  );
+  if (mode === "Tables")
+    return (
+      <>
+        <div className="elementTools" ref={top}>
+          {tabs}
+        </div>
+        <TablesPanel ed={ed} />
+      </>
+    );
   return (
     <>
       <div className="elementTools" ref={top}>
-        <Options
-          items={["Shapes", "Icons"]}
-          value={mode}
-          set={(s) => {
-            M(s);
-            set("");
-            N(80);
-          }}
-        />
+        {tabs}
         <SearchBox
           {...{ q, set }}
           placeholder={
@@ -188,9 +202,8 @@ function Elements({ ed }: Props) {
                   : "Choose Hollow to change width"
             }
           >
-            <input
+            <Range
               aria-label={icons ? "Icon weight" : "Outline width"}
-              type="range"
               min={icons ? 0.75 : 1}
               max={icons ? 3.5 : 16}
               step={icons ? 0.05 : 1}
@@ -207,27 +220,27 @@ function Elements({ ed }: Props) {
       </div>
       {icons ? (
         <>
-          {!query && (
-            <div className="filters iconFilters">
-              {[...Object.keys(iconTopics), "All"].map((label) => (
-                <button
-                  key={label}
-                  aria-pressed={topic === label}
-                  className={topic === label ? "chosen" : ""}
-                  onClick={() => {
-                    Topic(label);
-                    N(80);
-                  }}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          )}
+          <div className="filters iconFilters">
+            {[...Object.keys(iconTopics), "All"].map((label) => (
+              <button
+                key={label}
+                aria-pressed={!query && topic === label}
+                className={!query && topic === label ? "chosen" : ""}
+                onClick={() => {
+                  set("");
+                  Topic(label);
+                  N(80);
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
           <div className="shapes">
             {matches.slice(0, limit).map((id) => (
               <button
                 title={id}
+                aria-label={id}
                 key={id}
                 onClick={() => ed.addSymbol(id, symbols[id], color, iconWeight)}
               >
@@ -269,6 +282,7 @@ function Elements({ ed }: Props) {
                   <button
                     key={n}
                     title={n}
+                    aria-label={n}
                     onClick={() => ed.addShape(n, color, hollow, weight)}
                   >
                     <svg viewBox="-8 -8 116 116">
@@ -385,8 +399,7 @@ function Draw({ ed }: Props) {
                   : ""
               }
               onClick={() => {
-                ed.brush = name;
-                ed.thickness = [7, 20, 35, 28, 4, 22][i];
+                if (name !== "Eraser") ed.brush = name;
                 ed.setTool(i === 3 ? "Eraser" : "Draw");
               }}
               key={name}
@@ -397,18 +410,34 @@ function Draw({ ed }: Props) {
           );
         })}
       </div>
+      <Options
+        items={
+          ed.tool === "Eraser" ? ["Stroke", "Partial"] : ["Freehand", "Line"]
+        }
+        value={
+          ed.tool === "Eraser"
+            ? ed.partial
+              ? "Partial"
+              : "Stroke"
+            : ed.lineMode
+              ? "Line"
+              : "Freehand"
+        }
+        set={(v) => {
+          if (ed.tool === "Eraser") ed.partial = v === "Partial";
+          else {
+            ed.lineMode = v === "Line";
+            ed.setTool("Draw");
+          }
+          ed.tick();
+        }}
+      />
       {ed.tool === "Eraser" ? (
         <>
-          <Options
-            items={["Stroke", "Partial"]}
-            value={ed.partial ? "Partial" : "Stroke"}
-            set={(s) => {
-              ed.partial = s === "Partial";
-              ed.tick();
-            }}
-          />
           <Slider
             title="Eraser size"
+            suffix=" px"
+            disabled={!ed.partial}
             min={2}
             max={120}
             value={ed.thickness}
@@ -418,7 +447,9 @@ function Draw({ ed }: Props) {
             }}
           />
           <p>
-            Partial erasing splits new strokes. Older strokes erase as a whole.
+            {ed.partial
+              ? "Erase part of a stroke. Older strokes erase as a whole."
+              : "Touch a stroke to remove it. Choose Partial to erase a smaller area."}
           </p>
         </>
       ) : (
@@ -436,6 +467,7 @@ function Draw({ ed }: Props) {
           />
           <Slider
             title="Smoothing"
+            disabled={ed.lineMode}
             min={0}
             max={0.95}
             step={0.05}
@@ -445,9 +477,21 @@ function Draw({ ed }: Props) {
               ed.tick();
             }}
           />
-          <label>
+          <div className="row lineSnap">
+            <b>Angle snap</b>
+            <Options
+              items={["Free", "15°", "45°"]}
+              value={ed.angleStep ? ed.angleStep + "°" : "Free"}
+              set={(v) => {
+                ed.angleStep = parseInt(v) || 0;
+                ed.tick();
+              }}
+            />
+          </div>
+          <label className="row">
             <input
               type="checkbox"
+              disabled={ed.lineMode}
               checked={ed.straight}
               onChange={() => {
                 ed.straight = !ed.straight;
@@ -456,18 +500,36 @@ function Draw({ ed }: Props) {
             />{" "}
             Straighten near-lines
           </label>
-          <p>
-            Hold <kbd>Shift</kbd> as you draw to make a straight line.
+          <p className="drawHint">
+            {ed.lineMode ? (
+              <>
+                Hold <kbd>Shift</kbd> to draw at any angle without snapping to
+                guides.
+              </>
+            ) : (
+              <>
+                Hold <kbd>Shift</kbd> for a line. Release for freehand. Hold{" "}
+                <kbd>Alt</kbd> with Shift to ignore snaps.
+              </>
+            )}
           </p>
           <svg className="nib" viewBox="0 0 270 76" aria-label="Brush preview">
             <path
               fill={ed.ink}
-              opacity={ed.brush === "Highlighter" ? 0.4 : 1}
+              opacity={
+                ed.brush === "Highlighter"
+                  ? 0.36
+                  : ed.brush === "Pencil"
+                    ? 0.68
+                    : 1
+              }
               d={outline(
                 Array.from({ length: 68 }, (_, i) => [
                   18 + i * 3.45,
-                  38 + Math.sin(i / 9) * 16,
-                  0.1 + Math.sin((i / 68) * Math.PI) * 0.87,
+                  ed.lineMode ? 38 : 38 + Math.sin(i / 9) * 16,
+                  ed.brush === "Pen"
+                    ? 0.5
+                    : 0.1 + Math.sin((i / 68) * Math.PI) * 0.87,
                 ]),
                 Math.min(ed.thickness, 33),
                 ed.brush,
@@ -485,16 +547,18 @@ function Draw({ ed }: Props) {
           />
         </>
       )}
-      <button className="wide outline" onClick={() => ed.setTool("Lasso")}>
-        <Lasso size={16} />
-        Lasso select
-      </button>
-      <button
-        className="wide outline"
-        onClick={() => ed.setTool(ed.tool === "Select" ? "Draw" : "Select")}
-      >
-        {ed.tool === "Select" ? "Resume drawing" : "Done drawing"}
-      </button>
+      <div className="row drawActions">
+        <button className="grow outline" onClick={() => ed.setTool("Lasso")}>
+          <Lasso size={16} />
+          Lasso select
+        </button>
+        <button
+          className="grow outline"
+          onClick={() => ed.setTool(ed.tool === "Select" ? "Draw" : "Select")}
+        >
+          {ed.tool === "Select" ? "Resume drawing" : "Done drawing"}
+        </button>
+      </div>
     </>
   );
 }
@@ -600,7 +664,13 @@ export function Panel({
     case "Text":
       return <TextPanel ed={ed} />;
     case "Elements":
-      return <Elements ed={ed} />;
+    case "Tables":
+      return (
+        <Elements
+          ed={ed}
+          initialMode={panel === "Tables" ? "Tables" : "Shapes"}
+        />
+      );
     case "Draw":
       return <Draw ed={ed} />;
     case "Charts":

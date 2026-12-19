@@ -1,3 +1,9 @@
+import { ContextMenu, contextualSelection, type MenuLocation } from "./context";
+import { BrandPanel } from "./brand";
+import { FramesPanel, placePhotos } from "./frames";
+import { BulkPanel } from "./bulk";
+import { GalleryHorizontal, Palette } from "lucide-react";
+import { GuideSettings, Rulers } from "./layout-tools";
 import { PagePreview, PageTitle, Film } from "./pages";
 import { Home } from "./home";
 import { Commands } from "./shell";
@@ -26,6 +32,8 @@ import {
   Download,
   Plus,
   Minus,
+  Magnet,
+  Ruler,
   Maximize,
   Minimize,
   CircleHelp,
@@ -41,22 +49,26 @@ import {
   Files,
 } from "lucide-react";
 import { ActiveSelection, Group, IText } from "fabric";
-import { Editor } from "./editor";
+import { Editor, isComponent, type Layer } from "./editor";
 import { Panel } from "./panels";
 import { Toolbar, Pop } from "./toolbar";
-import { Icon } from "./controls";
+import { Icon, Range } from "./controls";
+import { Tooltips } from "./tips";
 import { Modals } from "./dialogs";
 import "./style.css";
 
 import "./suite.css";
 import "./studio.css";
+import "./workspace.css";
 const tabs = {
   Templates: LayoutTemplate,
   Elements: Shapes,
   Text: Type,
   Images: ImageIcon,
+  Frames: GalleryHorizontal,
   Draw: PenLine,
   Charts: ChartColumn,
+  Brand: Palette,
   Layers,
   Watermark: Stamp,
 };
@@ -67,8 +79,10 @@ function Studio() {
     file = useRef<HTMLInputElement>(null);
   const [ed, setEd] = useState<Editor>(),
     [, refresh] = useState(0),
+    [menu, showMenu] = useState<MenuLocation>(),
     [panel, setPanel] = useState(""),
     [light, L] = useState(false),
+    [batchRange, setRange] = useState(""),
     [modal, M] = useState(""),
     [toast, T] = useState(""),
     [pages, P] = useState(false),
@@ -131,7 +145,17 @@ function Studio() {
     obs.observe(area);
     fit();
     return () => obs.disconnect();
-  }, [ed, ed?.w, ed?.h, ed?.manual, ed?.index, ed?.home]);
+  }, [
+    ed,
+    ed?.w,
+    ed?.h,
+    ed?.manual,
+    ed?.index,
+    ed?.home,
+    !!panel,
+    inspector,
+    pages,
+  ]);
   useEffect(() => {
     if (!ed) return;
     const unload = (e: BeforeUnloadEvent) => {
@@ -146,7 +170,8 @@ function Studio() {
       e.target instanceof HTMLSelectElement ||
       (ed.active instanceof IText && ed.active.isEditing);
     const copy = (e: ClipboardEvent) => {
-      if (!ed.drawing || modal || isInput(e) || !ed.active) return;
+      if (!ed.drawing || modal || ed.page.locked || isInput(e) || !ed.active)
+        return;
       e.preventDefault();
       ed.copy();
       e.clipboardData?.setData("application/x-aurora", "layers");
@@ -179,6 +204,7 @@ function Studio() {
     const key = (e: KeyboardEvent) => {
       if (
         modal ||
+        menu ||
         document.querySelector("dialog[open]") ||
         ed.busy ||
         (e.key === "Escape" && document.querySelector(".popup"))
@@ -203,7 +229,14 @@ function Studio() {
         M("Commands");
         return;
       }
+      if (k === "shift" || k === "alt") ed.modifiers(e);
       if (isInput(e)) return;
+      if (!cmd && e.shiftKey && k === "r") {
+        e.preventDefault();
+        ed.guidesOn = !ed.guidesOn;
+        ed.tick();
+        return;
+      }
       if (ed.page.locked) {
         if (cmd && (k === "z" || k === "y")) {
           e.preventDefault();
@@ -218,7 +251,17 @@ function Studio() {
       }
       const a = ed.active;
       if (cmd) {
+        if (e.altKey && (k === "c" || k === "v")) {
+          e.preventDefault();
+          if (k === "c") ed.copyStyle();
+          else ed.run(() => ed.pasteStyle());
+          return;
+        }
         switch (k) {
+          case "]":
+          case "[":
+            if (a) ed.reorder(k === "]" ? 2 : -2);
+            break;
           case "z":
             ed.run(() => ed.undo(e.shiftKey));
             break;
@@ -238,7 +281,7 @@ function Studio() {
           case "g":
             if (
               a instanceof ActiveSelection ||
-              (a instanceof Group && !ed.active?.chart)
+              (a && !isComponent(a) && a instanceof Group)
             )
               ed.group();
             break;
@@ -323,6 +366,7 @@ function Studio() {
     const area = workspace.current!;
     area.addEventListener("wheel", wheel, { passive: false });
     function release(e: KeyboardEvent) {
+      if (e.key === "Shift" || e.key === "Alt") ed?.modifiers(e);
       if (e.key === " " && ed?.tool === "Pan") ed.setTool("Select");
     }
     window.addEventListener("keyup", release);
@@ -342,7 +386,7 @@ function Studio() {
       window.removeEventListener("cut", copy);
       document.removeEventListener("fullscreenchange", onFull);
     };
-  }, [ed, modal, ed?.home]);
+  }, [ed, modal, menu, ed?.home]);
   useLayoutEffect(() => {
     const area = workspace.current;
     if (!ed || !area) return;
@@ -437,6 +481,21 @@ function Studio() {
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault();
+        if (
+          ed &&
+          !ed.page.locked &&
+          e.target === ed.c.upperCanvasEl &&
+          e.dataTransfer.files[0]?.type.startsWith("image/")
+        ) {
+          const hit = ed.c.searchPossibleTargets(
+            ed.items.filter((o) => o.selectable && o.visible),
+            ed.c.getScenePoint(e.nativeEvent),
+          ).target;
+          if (hit && (hit as Layer).role === "photo-frame") {
+            placePhotos(ed, hit, e.dataTransfer.files);
+            return;
+          }
+        }
         if (ed) openFiles(e.dataTransfer.files);
       }}
     >
@@ -520,6 +579,20 @@ function Studio() {
                     Download
                   </button>
                 )}
+                <button
+                  disabled={ed.page.locked}
+                  onClick={() => go("Bulk create")}
+                >
+                  <Files />
+                  Bulk create
+                </button>
+                <button
+                  disabled={ed.page.locked}
+                  onClick={() => M("Layout guides")}
+                >
+                  <Ruler />
+                  Layout guides
+                </button>
                 <button onClick={() => M("Commands")}>
                   <Command />
                   Commands<kbd>⌘K</kbd>
@@ -593,7 +666,7 @@ function Studio() {
           <Connection ed={ed} />
           <button
             className="cmdBtn"
-            title="Commands"
+            aria-label="Commands"
             onClick={() => M("Commands")}
           >
             <Search size={15} />
@@ -607,7 +680,7 @@ function Studio() {
           <i />
           <button
             className="outline copy"
-            title="Copy image"
+            aria-label="Copy image"
             onClick={() => ed.copyImage()}
           >
             <Copy size={16} />
@@ -615,7 +688,7 @@ function Studio() {
           </button>
           <button
             className="primary download"
-            title="Download"
+            aria-label="Download"
             onClick={() => M("Download")}
           >
             <Download size={17} />
@@ -634,7 +707,12 @@ function Studio() {
               {Object.entries(tabs).map(([name, I]) => (
                 <button
                   key={name}
-                  className={name === panel ? "chosen" : ""}
+                  className={
+                    name === panel ||
+                    (name === "Elements" && panel === "Tables")
+                      ? "chosen"
+                      : ""
+                  }
                   onClick={() => (panel === name ? setPanel("") : go(name))}
                 >
                   <I size={22} />
@@ -650,7 +728,7 @@ function Studio() {
             {panel && (
               <aside inert={ed.page.locked}>
                 <div className="row panelTitle">
-                  <h2>{panel}</h2>
+                  <h2>{panel === "Tables" ? "Elements" : panel}</h2>
                   <div className="grow" />
                   <Icon
                     title="Collapse panel"
@@ -659,7 +737,19 @@ function Studio() {
                   />
                 </div>
                 <div className="stack panel" key={panel}>
-                  {panel === "Watermark" ? (
+                  {panel === "Brand" ? (
+                    <BrandPanel ed={ed} />
+                  ) : panel === "Frames" ? (
+                    <FramesPanel ed={ed} />
+                  ) : panel === "Bulk create" ? (
+                    <BulkPanel
+                      ed={ed}
+                      download={(range) => {
+                        setRange(range);
+                        M("Download");
+                      }}
+                    />
+                  ) : panel === "Watermark" ? (
                     <Watermark ed={ed} />
                   ) : (
                     <Panel {...{ ed, panel, newDesign, upload }} />
@@ -680,12 +770,44 @@ function Studio() {
             </div>
           )}
           <div
-            onContextMenu={(e) => {
+            onContextMenuCapture={(e) => {
+              if (
+                !ed ||
+                ed.busy ||
+                e.target instanceof HTMLInputElement ||
+                (ed.active instanceof IText && ed.active.isEditing)
+              )
+                return;
+              const sheet = (e.target as HTMLElement).closest(".sheet");
+              if (sheet && !sheet.classList.contains("active")) return;
               e.preventDefault();
-              M("Commands");
+              showMenu(contextualSelection(ed, e.nativeEvent));
+            }}
+            onPointerDownCapture={(e) => {
+              if (
+                ed?.tool !== "Style" ||
+                e.button !== 0 ||
+                e.target !== ed.c.upperCanvasEl
+              )
+                return;
+              e.stopPropagation();
+              e.preventDefault();
+              const { target } = ed.c.searchPossibleTargets(
+                ed.items.filter((o) => o.selectable && o.visible),
+                ed.c.getScenePoint(e.nativeEvent),
+              );
+              ed.select(target ? [target] : []);
+              if (target) ed.run(() => ed.pasteStyle());
             }}
             ref={workspace}
-            className={"workspace " + (ed?.tool === "Pan" ? "pan" : "")}
+            className={
+              "workspace " +
+              (ed?.tool === "Pan"
+                ? "pan"
+                : ed?.tool === "Style"
+                  ? "paintingStyle"
+                  : "")
+            }
             onPointerDown={(e) => {
               if (ed?.tool === "Pan") {
                 const d = e.currentTarget;
@@ -739,12 +861,11 @@ function Studio() {
                 >
                   <canvas ref={canvas} />
                   {ed?.guidesOn && (
-                    <div className="rulers">
-                      <div />
-                      <div />
-                      <b />
-                      <b />
-                    </div>
+                    <Rulers
+                      key={ed.page.id}
+                      ed={ed}
+                      configure={() => M("Layout guides")}
+                    />
                   )}
                   {ed?.guides.x != null && (
                     <div
@@ -830,12 +951,33 @@ function Studio() {
               />
               <span className="grow" />
               <Icon
+                className="layoutToggle"
+                icon={Ruler}
+                title="Toggle rulers and guides"
+                active={ed.guidesOn}
+                aria-pressed={ed.guidesOn}
+                onClick={() => {
+                  ed.guidesOn = !ed.guidesOn;
+                  ed.tick();
+                }}
+              />
+              <Icon
+                icon={Magnet}
+                title="Snap to guides"
+                active={ed.snapping}
+                aria-pressed={ed.snapping}
+                onClick={() => {
+                  ed.snapping = !ed.snapping;
+                  ed.tick();
+                }}
+              />
+              <i />
+              <Icon
                 icon={Minus}
                 title="Zoom out"
                 onClick={() => zoom(ed.zoom / 1.2)}
               />
-              <input
-                type="range"
+              <Range
                 aria-label="Zoom"
                 min={ed.fit * 0.2}
                 max={Math.max(ed.fit * 2, 2)}
@@ -898,11 +1040,29 @@ function Studio() {
             modal={M}
             open={() => file.current?.click()}
           />
+        ) : modal === "Layout guides" ? (
+          <GuideSettings ed={ed} close={() => M("")} />
         ) : modal === "Local recovery" ? (
           <Recovery ed={ed} close={() => M("")} />
         ) : (
-          <Modals {...{ ed, modal }} close={() => M("")} />
+          <Modals
+            {...{ ed, modal, batchRange }}
+            close={() => {
+              setRange("");
+              M("");
+            }}
+          />
         ))}
+      {ed && menu && (
+        <ContextMenu
+          ed={ed}
+          location={menu}
+          close={() => showMenu(undefined)}
+          go={go}
+          modal={M}
+        />
+      )}
+      <Tooltips />
       {toast && (
         <div role="status" className="toast">
           {toast}

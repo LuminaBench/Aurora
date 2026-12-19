@@ -1,4 +1,5 @@
 import { layouts, buildLayout, Layout } from "./layouts";
+import { collection } from "./collection";
 import { motifs } from "./motifs";
 import {
   FabricImage,
@@ -147,19 +148,25 @@ export const templates = [
   layouts[0],
   originals[10],
   layouts[1],
+  collection[0],
   layouts[2],
   originals[0],
   layouts[4],
+  collection[1],
   layouts[3],
   originals[4],
   layouts[5],
+  collection[2],
   layouts[9],
   layouts[6],
   layouts[7],
+  collection[3],
   layouts[8],
   layouts[10],
   layouts[11],
+  ...collection.slice(4, 8),
   ...layouts.slice(12),
+  ...collection.slice(8),
   ...originals.filter((_, i) => ![0, 4, 10].includes(i)),
 ];
 export type Template = Layout | (typeof originals)[number];
@@ -168,17 +175,17 @@ export function templateSize(t: Template): [number, number] {
 }
 export async function compose(t: Template) {
   if (t.length === 5) {
-    await Promise.all(["Inter", "Instrument Serif"].map(loadFont));
+    await Promise.all(["Inter", "Instrument Serif", "Anton"].map(loadFont));
     return buildLayout(t);
   }
   const [id, , title, font, size, color, caption] = t;
   await Promise.all([font, "Inter"].map(loadFont));
-  const bg = await FabricImage.fromURL(artwork(id));
+  const { src, left: artX, top: artY } = artwork(id);
+  const bg = await FabricImage.fromURL(src);
   bg.set({
-    left: 800,
-    top: 450,
-    selectable: false,
-    evented: false,
+    left: artX,
+    top: artY,
+    perPixelTargetFind: true,
     name: "Illustration",
   });
   const hero = ["Afterglow", "Alpine"].includes(id),

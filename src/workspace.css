@@ -1,0 +1,288 @@
+/* Rulers live outside the paper. Only their handles intercept pointer input. */
+#app .sheet:has(.layoutOverlay) .pageMeta {
+  bottom: calc(100% + 25px);
+}
+#app .centre:has(.layoutOverlay) {
+  padding-top: 60px;
+  padding-inline: 24px;
+}
+.layoutOverlay,
+.layoutOverlay .axis,
+.layoutPreview .axis {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.layoutOverlay {
+  color: var(--muted);
+  --scale-bg: var(--base);
+}
+.layoutOverlay .icon,
+.measure,
+.guidePin {
+  pointer-events: auto;
+  touch-action: none;
+}
+#app .layoutOverlay .icon {
+  position: absolute;
+  left: -20px;
+  top: -20px;
+  min-height: 19px;
+  min-width: 19px;
+  width: 19px;
+  height: 19px;
+  padding: 1px;
+  background: var(--base);
+  border-radius: 4px 0 0;
+}
+.layoutOverlay .icon svg {
+  width: 13px;
+}
+.measure {
+  position: absolute;
+  top: -20px;
+  height: 18px;
+  overflow: hidden;
+  background: var(--scale-bg);
+  cursor: row-resize;
+  user-select: none;
+}
+.axis-y .measure {
+  left: -2px;
+  top: 0;
+  transform-origin: top left;
+  transform: rotate(90deg);
+  cursor: col-resize;
+}
+.measure span {
+  position: absolute;
+  min-height: 100%;
+  font: 9px/12px Inter;
+  padding-left: 3px;
+  background:
+    linear-gradient(var(--muted), var(--muted)) left bottom / 1px 8px no-repeat,
+    repeating-linear-gradient(
+        to right,
+        var(--border) 0 1px,
+        transparent 1px 10%
+      )
+      left bottom / 100% 4px no-repeat;
+}
+.layoutLine {
+  position: absolute;
+  background: #00a9cd;
+  pointer-events: none;
+  box-shadow: 0 0 0 0.3px #fff7;
+}
+.axis-x .layoutLine {
+  top: 0;
+  bottom: 0;
+  width: 1px;
+}
+.axis-y .layoutLine {
+  left: 0;
+  right: 0;
+  height: 1px;
+}
+.layoutLine.gridLine {
+  background: #9661ffb8;
+}
+.layoutLine.dragging {
+  background: #008bc3;
+  z-index: 1;
+}
+.layoutLine b {
+  position: absolute;
+  white-space: nowrap;
+  left: 6px;
+  top: 6px;
+  padding: 5px 8px;
+  color: white;
+  font: 600 11px Inter;
+  background: #176689;
+  border-radius: 5px;
+}
+#app .guidePin {
+  position: absolute;
+  background: #00a9cd;
+  min-height: 0;
+  padding: 0;
+  border-radius: 2px;
+}
+.axis-x .guidePin {
+  top: -12px;
+  left: -4px;
+  width: 9px;
+  height: 12px;
+  cursor: col-resize;
+  clip-path: polygon(0 0, 100% 0, 100% 65%, 50% 100%, 0 65%);
+}
+.axis-y .guidePin {
+  left: -12px;
+  top: -4px;
+  height: 9px;
+  width: 12px;
+  cursor: row-resize;
+  clip-path: polygon(0 0, 65% 0, 100% 50%, 65% 100%, 0 100%);
+}
+#app .guidePin:is(:hover, :focus-visible) {
+  background: #126ae0;
+}
+.layoutPreview {
+  height: 152px;
+  display: grid;
+  place-items: center;
+  background: var(--workspace);
+  border-radius: 10px;
+  border: 1px solid var(--line);
+}
+.layoutPreview > div {
+  position: relative;
+  box-shadow:
+    0 2px 12px #0001,
+    0 0 0 1px var(--line);
+  background: white;
+}
+.layoutPresets {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  padding: 4px;
+  background: var(--field);
+  border-radius: 10px;
+}
+.layoutPresets button {
+  padding: 0 4px;
+  font-size: 12px;
+}
+.layoutHint {
+  min-height: 3em;
+}
+@media (max-width: 600px) {
+  #app footer .layoutToggle {
+    display: none;
+  }
+  .layoutPresets button {
+    font-size: 11px;
+  }
+}
+#app .canvasMenu {
+  width: min(233px, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+  padding: 6px;
+  border-radius: 13px;
+  overscroll-behavior: contain;
+}
+.canvasMenu button {
+  justify-content: flex-start;
+  width: 100%;
+  padding: 0 10px;
+  gap: 12px;
+  font-size: 13px;
+}
+.canvasMenu hr {
+  margin: 5px auto;
+  width: calc(100% - 12px);
+}
+.canvasMenu .danger {
+  color: #f26779;
+}
+.light .canvasMenu .danger {
+  color: #bb2246;
+}
+.workspace.paintingStyle .upper-canvas {
+  cursor: copy !important;
+}
+.alignControls {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+}
+#app .alignControls button {
+  min-width: 30px;
+  flex: 1;
+  padding: 0 2px;
+}
+#app nav {
+  gap: clamp(2px, 0.5vh, 6px);
+  padding-block: 9px;
+}
+#app nav button {
+  min-height: clamp(48px, calc((100dvh - 140px) / 11), 62px);
+  gap: 5px;
+}
+.exportRange {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  gap: 10px;
+}
+.exportRange > * {
+  width: 100%;
+  min-width: 0;
+}
+.photoLooks {
+  display: grid;
+  gap: 10px;
+}
+.lookGrid,
+.effectGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+.effectGrid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.lookGrid button,
+.effectGrid button {
+  width: 100%;
+  padding: 3px 3px 5px;
+  font-size: 11px;
+  background: var(--field);
+  flex-direction: column;
+  gap: 4px;
+  border: 1px solid transparent;
+}
+.lookGrid button[aria-pressed="true"],
+.effectGrid button[aria-pressed="true"] {
+  background: var(--wash);
+  border-color: var(--accent);
+}
+.lookGrid img {
+  width: 100%;
+  aspect-ratio: 112/76;
+  display: block;
+  object-fit: cover;
+  border-radius: 4px;
+}
+.effectGrid span {
+  display: grid;
+  place-items: center;
+  height: 41px;
+  font: 800 23px Inter;
+  letter-spacing: -1.5px;
+  color: var(--strong);
+}
+.effectGrid [data-kind="Outline"] {
+  -webkit-text-stroke: 1px #9169ff;
+}
+.effectGrid [data-kind="Shadow"] {
+  text-shadow: 3px 3px #9169ff;
+}
+.effectGrid [data-kind="Lift"] {
+  text-shadow: 0 4px 6px #9169ff;
+}
+.effectGrid [data-kind="Glow"] {
+  text-shadow:
+    0 0 9px #9169ff,
+    0 0 5px #9169ff;
+}
+.effectGrid [data-kind="Highlight"] {
+  background: linear-gradient(
+    transparent 27%,
+    #9265ff8f 27% 85%,
+    transparent 85%
+  );
+  padding: 0 4px;
+}

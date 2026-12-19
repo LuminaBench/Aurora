@@ -97,47 +97,6 @@ header .cmdBtn {
 .commandList .icon.chosen svg {
   fill: var(--accent);
 }
-#app .rulers {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-.rulers > div {
-  position: absolute;
-  opacity: 0.6;
-}
-.rulers > div:first-child {
-  height: 7px;
-  top: -7px;
-  width: 100%;
-  background: repeating-linear-gradient(
-    90deg,
-    var(--muted) 0 1px,
-    transparent 1px 10px
-  );
-}
-.rulers > div:nth-child(2) {
-  width: 7px;
-  left: -7px;
-  height: 100%;
-  background: repeating-linear-gradient(
-    var(--muted) 0 1px,
-    transparent 1px 10px
-  );
-}
-.rulers b {
-  position: absolute;
-  border: 0 dashed var(--accent);
-  width: 100%;
-  top: 50%;
-  border-top-width: 1px;
-}
-.rulers b:last-child {
-  top: 0;
-  left: 50%;
-  height: 100%;
-  border-width: 0 0 0 1px;
-}
 .fieldGrid,
 .themeGrid {
   display: grid;
@@ -258,8 +217,8 @@ header .cmdBtn {
   }
 }
 @media (max-width: 435px) {
-  header .icon[title^="Redo"],
-  header .icon[title^="Undo"] {
+  header .icon[aria-label^="Redo"],
+  header .icon[aria-label^="Undo"] {
     display: none;
   }
   .pageMeta {

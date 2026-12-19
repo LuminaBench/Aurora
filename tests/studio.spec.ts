@@ -307,7 +307,7 @@ test("White templates and all chart presets keep the page white", async ({
     .evaluateAll((buttons) =>
       buttons.map((b) => b.getAttribute("aria-label")!),
     );
-  expect(names).toHaveLength(30);
+  expect(new Set(names).size).toBe(52);
   for (const name of names) {
     await click(p, name);
     await expect(p.locator(".upper-canvas")).toBeVisible();
@@ -465,4 +465,307 @@ test("Batch watermarks skip locked and hidden pages and undo together", async ({
   const undo = await save(p);
   for (const page of undo.pages)
     expect(layers(page)).toHaveLength(layers(source).length);
+});
+
+test("Afterglow on A4 has a clickable, removable illustration with tight handles", async ({
+  page: p,
+}) => {
+  await click(p, "A4");
+  await click(p, "Templates");
+  await click(p, "Apply Afterglow to this page");
+  await expect(p.locator(".busy")).toHaveCount(0);
+  const canvas = p.locator(".upper-canvas");
+  const b = (await canvas.boundingBox())!;
+  const hit = () =>
+    p.mouse.click(b.x + (b.width * 1180) / 1600, b.y + b.height / 2);
+  await hit();
+  await expect(button(p, "Adjust image")).toBeVisible();
+  await p.keyboard.press("Delete");
+  expect(
+    (await save(p)).pages[0].json.objects.map((v: any) => v.type),
+  ).not.toContain("Image");
+  await click(p, "Undo (⌘Z)");
+  const copy = await save(p);
+  expect(copy.pages[0].json.objects[0]).toMatchObject({
+    type: "Image",
+    width: 730,
+    height: 730,
+    perPixelTargetFind: true,
+    selectable: true,
+    evented: true,
+  });
+  await reopen(p, copy);
+  await p.mouse.click(b.x + b.width * 0.54, b.y + b.height / 2 - b.width * 0.2);
+  await expect(button(p, "Adjust image")).toHaveCount(0);
+  await hit();
+  await click(p, "Lock");
+  await reopen(p, await save(p));
+  await hit();
+  await expect(button(p, "Adjust image")).toHaveCount(0);
+});
+
+test("Moving snaps at the current pointer and Shift reverses it without another move", async ({
+  page: p,
+}) => {
+  await click(p, "X post");
+  await click(p, "Rectangle (R)");
+  const b = (await p.locator(".upper-canvas").boundingBox())!,
+    x = b.x + b.width / 2,
+    y = b.y + b.height / 2;
+  const guide = p.locator(".guide.v");
+  await p.mouse.move(x, y);
+  await p.mouse.down();
+  await p.mouse.move(x - 124, y + 90);
+  await p.mouse.move(x + 3, y + 91);
+  await expect(guide).toBeVisible();
+  await p.keyboard.down("Shift");
+  await expect(guide).toHaveCount(0);
+  await p.keyboard.up("Shift");
+  await expect(guide).toBeVisible();
+  await p.mouse.up();
+  expect((await save(p)).pages[0].json.objects[0].left).toBeCloseTo(800);
+  await click(p, "Snap to guides");
+  await p.mouse.move(x, y + 91);
+  await p.mouse.down();
+  await p.mouse.move(x + 3, y + 43);
+  await expect(guide).toHaveCount(0);
+  await p.keyboard.down("Shift");
+  await expect(guide).toBeVisible();
+  await p.keyboard.down("Alt");
+  await expect(guide).toHaveCount(0);
+  await p.mouse.up();
+  await p.keyboard.up("Alt");
+  await p.keyboard.up("Shift");
+  expect((await save(p)).pages[0].json.objects[0].left).toBeGreaterThan(802);
+});
+
+test("Line hover, angle steps, temporary unsnap and restoring a freehand curve", async ({
+  page: p,
+}) => {
+  await click(p, "X post");
+  await click(p, "Draw");
+  await click(p, "Line");
+  await click(p, "45°");
+  const b = (await p.locator(".upper-canvas").boundingBox())!;
+  const move = (x: number, y: number, steps = 1) =>
+    p.mouse.move(b.x + x, b.y + y, { steps });
+  await move(b.width / 2 + 2, b.height / 2 + 2);
+  await expect(p.locator(".guide")).toHaveCount(2);
+  await p.keyboard.down("Shift");
+  await expect(p.locator(".guide")).toHaveCount(0);
+  await p.keyboard.up("Shift");
+  await expect(p.locator(".guide")).toHaveCount(2);
+  await move(80, 70);
+  await p.mouse.down();
+  await move(280, 205, 8);
+  await p.mouse.up();
+  await move(425, 130);
+  await p.mouse.down();
+  await move(625, 265, 8);
+  await p.keyboard.down("Shift");
+  await p.mouse.up();
+  await p.keyboard.up("Shift");
+  await click(p, "Freehand");
+  await move(65, 320);
+  await p.mouse.down();
+  await move(220, 420, 9);
+  await p.keyboard.down("Shift");
+  await move(380, 318, 9);
+  await p.keyboard.up("Shift");
+  await p.mouse.up();
+  const strokes = (await save(p)).pages[0].json.objects.map(
+    (o: any) => o.ink.points,
+  );
+  const slope = ([a, b]: number[][]) => (b[1] - a[1]) / (b[0] - a[0]);
+  expect(strokes).toHaveLength(3);
+  expect(strokes[0]).toHaveLength(2);
+  expect(slope(strokes[0])).toBeCloseTo(1);
+  expect(slope(strokes[1])).toBeCloseTo(0.675);
+  expect(strokes[2].length).toBeGreaterThan(12);
+  expect(
+    Math.max(...strokes[2].map((v: number[]) => v[1])) - strokes[2][0][1],
+  ).toBeGreaterThan(100);
+});
+
+test("Icon weight changes the preview and brush widths survive tool changes", async ({
+  page: p,
+}) => {
+  await click(p, "X post");
+  await click(p, "Elements");
+  await click(p, "Icons");
+  const slider = p.getByLabel("Icon weight");
+  const before = await slider.boundingBox();
+  for (const n of ["0.75", "2.2", "3.5"]) {
+    await slider.fill(n);
+    expect(await slider.boundingBox()).toEqual(before);
+    await expect(p.locator(".shapes svg").first()).toHaveCSS(
+      "stroke-width",
+      n + "px",
+    );
+  }
+  await click(p, "Draw");
+  await p.getByLabel(/^Stroke width/).fill("23");
+  await click(p, "Eraser");
+  await click(p, "Pen");
+  await expect(p.getByLabel(/^Stroke width/)).toHaveValue("23");
+});
+
+test("Download keeps each option and the action in place on desktop and phone", async ({
+  page: p,
+}) => {
+  await click(p, "A4");
+  for (const width of [1360, 375]) {
+    await p.setViewportSize({ width, height: 740 });
+    await click(p, "Download");
+    const dialog = p.getByRole("dialog"),
+      action = dialog.locator(".primary");
+    const layout = () =>
+      Promise.all(
+        [
+          dialog,
+          action,
+          button(p, "1×"),
+          dialog.getByText("Transparent background"),
+        ].map((v) => v.boundingBox()),
+      );
+    const before = await layout();
+    await p.getByLabel("Transparent background").check();
+    await click(p, "2×");
+    for (const fmt of ["JPG", "PDF", "SVG", "PNG"]) {
+      await click(p, fmt);
+      expect(await layout()).toEqual(before);
+      expect(await p.getByLabel("Transparent background").isChecked()).toBe(
+        ["SVG", "PNG"].includes(fmt),
+      );
+    }
+    await expect(button(p, "2×")).toHaveAttribute("aria-pressed", "true");
+    await click(p, "4×");
+    await expect(action).toBeDisabled();
+    await p.keyboard.press("Escape");
+  }
+});
+
+test("Resize can lock, swap and search without moving the dialog or changing the design until applied", async ({
+  page: p,
+}) => {
+  await click(p, "Create Fold studio");
+  await click(p, "Resize");
+  const dialog = p.getByRole("dialog"),
+    bounds = await dialog.boundingBox();
+  await click(p, "Lock aspect ratio");
+  await p.getByLabel("Width (px)").fill("700");
+  await expect(p.getByLabel("Height (px)")).toHaveValue("400");
+  await click(p, "Swap dimensions");
+  await expect(p.getByLabel("Width (px)")).toHaveValue("400");
+  await p.getByPlaceholder("Search sizes or dimensions").fill("A4");
+  await p.locator(".presets button").first().click();
+  for (const mode of ["Canvas only", "Fill", "Fit"]) {
+    await click(p, mode);
+    expect(await dialog.boundingBox()).toEqual(bounds);
+  }
+  await click(p, "Resize page");
+  expect((await save(p)).pages[0]).toMatchObject({ w: 2480, h: 3508 });
+  await click(p, "Undo (⌘Z)");
+  await expect(button(p, "1050 × 600 px")).toBeVisible();
+});
+
+test("Watermark and shadow actions stay put as settings change", async ({
+  page: p,
+}) => {
+  await click(p, "X post");
+  await click(p, "Watermark");
+  const action = p.locator(".markApply .primary"),
+    before = await action.boundingBox();
+  const angle = p.getByLabel(/^Angle/),
+    pos = await angle.boundingBox();
+  await click(p, "Repeat");
+  await click(p, "Add watermark");
+  await expect(p.locator(".markStatus")).toHaveText("Watermark applied");
+  await expect(p.locator(".toast")).toHaveCount(0);
+  await click(p, "Single");
+  await click(p, "Top left");
+  await click(p, "Update watermark");
+  await p.getByLabel("Export only").check();
+  expect(await action.boundingBox()).toEqual(before);
+  expect(await angle.boundingBox()).toEqual(pos);
+  await click(p, "Rectangle (R)");
+  await click(p, "Opacity and effects");
+  const bounds = await p.locator(".popup").boundingBox();
+  await click(p, "Add shadow");
+  expect(await p.locator(".popup").boundingBox()).toEqual(bounds);
+  await click(p, "Remove shadow");
+  expect(await p.locator(".popup").boundingBox()).toEqual(bounds);
+});
+
+test("Tips linger, dismiss on interaction and render inside modal dialogs", async ({
+  page: p,
+}) => {
+  await click(p, "X post");
+  const tip = p.getByRole("tooltip");
+  await button(p, "Draw").hover();
+  await expect(tip).toHaveCount(0);
+  await expect(tip).toContainText("brush");
+  await button(p, "Resize").hover();
+  await expect(tip).toHaveCount(0);
+  await click(p, "Resize");
+  await button(p, "Lock aspect ratio").hover();
+  await expect(p.locator("dialog [role=tooltip]")).toHaveText(
+    "Lock aspect ratio",
+  );
+  await click(p, "Lock aspect ratio");
+  await expect(tip).toHaveCount(0);
+  await p.keyboard.press("Escape");
+  await button(p, "Draw (P)").focus();
+  await p.keyboard.press("Tab");
+  await expect(tip).toContainText("Add image");
+  await p.keyboard.press("Escape");
+  await expect(tip).toHaveCount(0);
+});
+
+test("Line endpoints join the centre of an ink stroke, with Alt to bypass", async ({
+  page: p,
+}) => {
+  await click(p, "X post");
+  await click(p, "Draw");
+  await click(p, "Line");
+  await click(p, "Free");
+  await p.getByLabel(/^Stroke width/).fill("32");
+  const b = (await p.locator(".upper-canvas").boundingBox())!;
+  async function line(x: number, y: number, u: number, v: number) {
+    await p.mouse.move(b.x + x, b.y + y);
+    await p.mouse.down();
+    await p.mouse.move(b.x + u, b.y + v, { steps: 6 });
+    await p.mouse.up();
+  }
+  await line(100, 105, 300, 185);
+  await line(303, 188, 390, 313);
+  await p.keyboard.down("Alt");
+  await line(393, 316, 610, 387);
+  await p.keyboard.up("Alt");
+  const [a, b2, c] = (await save(p)).pages[0].json.objects.map(
+    (o: any) => o.ink.points,
+  );
+  expect(b2[0][0]).toBeCloseTo(a[1][0]);
+  expect(b2[0][1]).toBeCloseTo(a[1][1]);
+  expect(c[0][0]).toBeGreaterThan(b2[1][0] + 2);
+  expect(c[0][1]).toBeGreaterThan(b2[1][1] + 2);
+});
+
+test("New categories and searches produce editable, reusable layers", async ({
+  page: p,
+}) => {
+  await click(p, "Business");
+  await expect(p.locator(".gallery button")).toHaveCount(4);
+  await p.getByRole("searchbox").fill("invoice");
+  await click(p, "Create Studio invoice");
+  const design = await save(p);
+  const objects = design.pages[0].json.objects;
+  expect(objects.some((o: any) => o.text === "£1,350")).toBe(true);
+  expect(objects.every((o: any) => o.selectable && o.evented)).toBe(true);
+  await reopen(p, design);
+  await click(p, "Layers");
+  await expect(p.locator(".layer")).toHaveCount(objects.length);
+  await p.locator(".layer button.grow").filter({ hasText: "£1,350" }).click();
+  await click(p, "Delete");
+  await expect(p.locator(".layer")).toHaveCount(objects.length - 1);
 });

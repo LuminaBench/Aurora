@@ -1,0 +1,174 @@
+.tablesPanel {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  min-width: 0;
+  color: var(--text);
+  font-family: Inter, system-ui, sans-serif;
+}
+.tablesPanel .tb-head {
+  min-height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.tablesPanel .tb-head button {
+  min-height: 26px;
+  padding: 0 8px;
+  font-size: 0.7rem;
+}
+.tablesPanel .tb-badge {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--wash);
+  border-radius: 999px;
+  padding: 2px 8px;
+}
+.tablesPanel .tb-lock {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--field);
+  color: var(--strong);
+  font-size: 0.75rem;
+}
+.tablesPanel .tb-previewWrap,
+.tablesPanel .tb-gridWrap {
+  overflow: auto;
+  max-height: 200px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--field);
+}
+.tablesPanel .tb-previewWrap {
+  padding: 6px;
+}
+.tablesPanel .tb-preview {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.6875rem;
+  line-height: 1.25;
+}
+.tablesPanel .tb-preview td {
+  padding: 4px 6px;
+  border: 1px solid;
+  vertical-align: middle;
+  word-break: break-word;
+}
+.tablesPanel .tb-grid {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.tablesPanel .tb-grid td {
+  padding: 0;
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  min-width: 66px;
+}
+.tablesPanel .tb-grid tr:last-child td {
+  border-bottom: 0;
+}
+.tablesPanel .tb-grid td:last-child {
+  border-right: 0;
+}
+.tablesPanel .tb-grid input {
+  width: 100%;
+  height: 29px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font-size: 0.75rem;
+  color: var(--strong);
+}
+.tablesPanel .tb-grid tr.is-header input {
+  font-weight: 650;
+}
+.tablesPanel .tb-grid input:focus {
+  background: var(--wash);
+  outline: 1.5px solid var(--accent);
+  outline-offset: -1.5px;
+}
+.tablesPanel .tb-controls,
+.tablesPanel .tb-presets {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+.tablesPanel .tb-controls button {
+  min-height: 30px;
+  padding: 0 4px;
+  gap: 3px;
+  font-size: 0.6875rem;
+  border: 1px solid var(--border);
+}
+.tablesPanel .tb-toggles {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 0.75rem;
+}
+.tablesPanel .tb-toggles label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+.tablesPanel .tb-presets button {
+  min-height: 26px;
+  padding: 0 4px;
+  gap: 4px;
+  font-size: 0.6875rem;
+  border: 1px solid var(--line);
+  background: var(--field);
+}
+.tablesPanel .tb-presets i {
+  width: 8px;
+  height: 8px;
+  margin: 0;
+  border-radius: 2px;
+  border: 1px solid var(--border);
+}
+.tablesPanel .tb-colors {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.tablesPanel .tb-colors.is-locked {
+  opacity: 0.45;
+  pointer-events: none;
+}
+.tablesPanel .tb-colorItem {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.7rem;
+  color: var(--muted);
+  min-width: 0;
+}
+.tablesPanel .tb-colorItem label.swatch {
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
+}
+.tablesPanel .tb-tsv textarea {
+  width: 100%;
+  min-height: 66px;
+  padding: 7px 8px;
+  font-size: 0.72rem;
+  margin-bottom: 6px;
+}
+.tablesPanel .tb-tsv button {
+  min-height: 32px;
+}
+.tablesPanel .tb-hint {
+  font-size: 0.7rem;
+  line-height: 1.35;
+  color: var(--muted);
+}

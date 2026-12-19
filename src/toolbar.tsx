@@ -1,3 +1,5 @@
+import { TextEffects, PhotoLooks } from "./effects";
+import { distribute } from "./actions";
 import { filters as imageFilters } from "fabric";
 import { shapes } from "./library";
 import {
@@ -13,6 +15,9 @@ import { useState, useRef, useEffect, ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
   MousePointer2,
+  PaintRoller,
+  ArrowUpToLine,
+  ArrowDownToLine,
   Hand,
   Type,
   Square,
@@ -105,13 +110,16 @@ export function Pop({
       window.removeEventListener("keydown", key, true);
     };
   }, [pos]);
+  const above =
+    !!pos &&
+    innerHeight - pos.bottom < 320 &&
+    pos.top > innerHeight - pos.bottom;
   return (
     <>
       <button
         className={className + (pos ? " chosen" : "")}
         ref={ref}
         aria-expanded={!!pos}
-        title={title}
         aria-label={title}
         onClick={() => P(pos ? null : ref.current!.getBoundingClientRect())}
       >
@@ -122,12 +130,14 @@ export function Pop({
           <div
             className="popup stack"
             style={{
-              top: pos.bottom + 8,
+              ...(above
+                ? { bottom: innerHeight - pos.top + 8 }
+                : { top: pos.bottom + 8 }),
               left: Math.max(
                 8,
                 Math.min(innerWidth - 292, pos.left + pos.width / 2 - 142),
               ),
-              maxHeight: innerHeight - pos.bottom - 17,
+              maxHeight: (above ? pos.top : innerHeight - pos.bottom) - 17,
             }}
             ref={menu}
           >
@@ -166,6 +176,7 @@ function Adjust({ ed, o }: { ed: Editor; o: FabricImage }) {
   ];
   return (
     <>
+      <PhotoLooks ed={ed} o={o} />
       <b>Adjust image</b>
       {["Brightness", "Contrast", "Saturation", "Blur"].map((title, i) => (
         <Slider
@@ -207,8 +218,8 @@ function Adjust({ ed, o }: { ed: Editor; o: FabricImage }) {
           ))}
         </select>
       </label>
-      <details>
-        <summary>Remove a solid colour</summary>
+      <div className="stack">
+        <b>Remove a solid colour</b>
         <div className="row">
           Colour
           <Swatch
@@ -226,7 +237,7 @@ function Adjust({ ed, o }: { ed: Editor; o: FabricImage }) {
           value={Math.round((colorKey?.distance || 0) * 100)}
           set={(v) => cutout(v / 100)}
         />
-      </details>
+      </div>
       <b>Crop edges</b>
       {["Left", "Top", "Right", "Bottom"].map((title, i) => (
         <Slider
@@ -253,7 +264,13 @@ function Adjust({ ed, o }: { ed: Editor; o: FabricImage }) {
         onClick={() => {
           o.filters = [];
           o.applyFilters();
-          ed.update({ ...original, cropX: 0, cropY: 0, clipPath: undefined });
+          ed.update({
+            ...original,
+            photoLook: undefined,
+            cropX: 0,
+            cropY: 0,
+            clipPath: undefined,
+          });
         }}
       >
         Reset adjustments
@@ -366,7 +383,7 @@ function Paint({ ed }: { ed: Editor }) {
           title="Line weight"
           min={0.25}
           max={5}
-          step={0.25}
+          step={0.05}
           value={a.strokeWidth}
           set={(strokeWidth) => ed.update({ strokeWidth })}
         />
@@ -431,8 +448,9 @@ function Paint({ ed }: { ed: Editor }) {
           )}
         </>
       )}
-      {!a && ed.items.some((o) => o.backdrop && !o.visible) && (
+      {!a && ed.items.some((o) => o.backdrop) && (
         <button
+          disabled={!ed.items.some((o) => o.backdrop && !o.visible)}
           className="outline"
           onClick={() => {
             ed.items
@@ -510,6 +528,9 @@ function Typography({ ed, t }: { ed: Editor; t: IText }) {
         active={t.underline}
         onClick={() => ed.update({ underline: !t.underline })}
       />
+      <Pop title="Text effects" trigger="Effects">
+        <TextEffects ed={ed} t={t} />
+      </Pop>
       <Pop title="Typography" trigger={<LetterText size={19} />}>
         <b>Typography</b>
         <div className="row">
@@ -593,6 +614,8 @@ export function Toolbar({
   upload: () => void;
 }) {
   const a = ed.active;
+  const [relative, relativeTo] = useState("Selection");
+  const multi = a instanceof ActiveSelection;
   return (
     <div className="toolbar">
       {!a ? (
@@ -641,6 +664,9 @@ export function Toolbar({
           <Icon icon={ImagePlus} title="Add image" onClick={upload} />
           <i />
           <Paint ed={ed} />
+          {ed.items.some((o) => o.dataField) && (
+            <button onClick={() => go("Bulk create")}>Bulk create</button>
+          )}
         </>
       ) : (
         <>
@@ -658,7 +684,13 @@ export function Toolbar({
               <Adjust ed={ed} o={a} />
             </Pop>
           ) : a instanceof Group ? (
-            ed.active?.chart ? (
+            ed.active?.role === "table" ? (
+              <button onClick={() => go("Tables")}>Edit table</button>
+            ) : ed.active?.role === "watermark" ? (
+              <button onClick={() => go("Watermark")}>Edit watermark</button>
+            ) : ed.active?.role === "photo-frame" ? (
+              <button onClick={() => go("Frames")}>Edit frame</button>
+            ) : ed.active?.chart ? (
               <button onClick={() => go("Charts")}>Edit chart</button>
             ) : (
               <button onClick={() => ed.group()}>
@@ -677,6 +709,16 @@ export function Toolbar({
             )
           ) : (
             <Paint ed={ed} />
+          )}
+          {!multi && (
+            <Icon
+              title="Copy style"
+              icon={PaintRoller}
+              active={ed.tool === "Style"}
+              onClick={() =>
+                ed.tool === "Style" ? ed.setTool("Select") : ed.copyStyle(true)
+              }
+            />
           )}
           <Pop title="Opacity and effects" trigger={<Blend size={18} />}>
             <Slider
@@ -702,29 +744,27 @@ export function Toolbar({
             >
               {a.shadow ? "Remove shadow" : "Add shadow"}
             </button>
-            {a.shadow && (
-              <>
-                <Slider
-                  title="Shadow blur"
-                  value={a.shadow.blur}
-                  set={(blur) =>
-                    ed.update({
-                      shadow: new Shadow({ ...a.shadow!.toObject(), blur }),
-                    })
-                  }
-                />
-                <Slider
-                  title="Offset"
-                  min={-60}
-                  value={a.shadow.offsetY}
-                  set={(offsetY) =>
-                    ed.update({
-                      shadow: new Shadow({ ...a.shadow!.toObject(), offsetY }),
-                    })
-                  }
-                />
-              </>
-            )}
+            <Slider
+              title="Shadow blur"
+              disabled={!a.shadow}
+              value={a.shadow?.blur ?? 16}
+              set={(blur) =>
+                ed.update({
+                  shadow: new Shadow({ ...a.shadow?.toObject(), blur }),
+                })
+              }
+            />
+            <Slider
+              title="Offset"
+              min={-60}
+              disabled={!a.shadow}
+              value={a.shadow?.offsetY ?? 7}
+              set={(offsetY) =>
+                ed.update({
+                  shadow: new Shadow({ ...a.shadow?.toObject(), offsetY }),
+                })
+              }
+            />
           </Pop>
           <Pop
             title="Position"
@@ -735,7 +775,18 @@ export function Toolbar({
               </>
             }
           >
-            <b>Align to page</b>
+            {multi ? (
+              <>
+                <b>Align to</b>
+                <Options
+                  items={["Selection", "Page"]}
+                  value={relative}
+                  set={relativeTo}
+                />
+              </>
+            ) : (
+              <b>Align to page</b>
+            )}
             <div className="row">
               {[
                 AlignStartVertical,
@@ -751,19 +802,45 @@ export function Toolbar({
                   title={
                     ["Left", "Centre", "Right", "Top", "Middle", "Bottom"][i]
                   }
-                  onClick={() => ed.align(i)}
+                  onClick={() => ed.align(i, multi && relative === "Selection")}
                 />
               ))}
             </div>
-            <div className="row">
-              <button onClick={() => ed.reorder(a, 1)}>
-                <ArrowUp size={16} />
-                Forward
-              </button>
-              <button onClick={() => ed.reorder(a, -1)}>
-                <ArrowDown size={16} />
-                Backward
-              </button>
+            {multi && ed.c.getActiveObjects().length > 2 && (
+              <>
+                <b>Space evenly</b>
+                <div className="row">
+                  <button onClick={() => distribute(ed, false)}>
+                    Horizontally
+                  </button>
+                  <button onClick={() => distribute(ed, true)}>
+                    Vertically
+                  </button>
+                </div>
+              </>
+            )}
+            <b>Layer order</b>
+            <div className="alignControls">
+              <Icon
+                title="Send to back"
+                icon={ArrowDownToLine}
+                onClick={() => ed.reorder(-2)}
+              />
+              <Icon
+                title="Backward"
+                icon={ArrowDown}
+                onClick={() => ed.reorder(-1)}
+              />
+              <Icon
+                title="Forward"
+                icon={ArrowUp}
+                onClick={() => ed.reorder(1)}
+              />
+              <Icon
+                title="Bring to front"
+                icon={ArrowUpToLine}
+                onClick={() => ed.reorder(2)}
+              />
             </div>
             <div className="row">
               <button onClick={() => ed.update({ flipX: !a.flipX })}>

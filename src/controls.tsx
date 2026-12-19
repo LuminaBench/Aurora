@@ -2,6 +2,8 @@ import {
   useState,
   useEffect,
   ReactNode,
+  CSSProperties,
+  InputHTMLAttributes,
   ButtonHTMLAttributes,
   useRef,
 } from "react";
@@ -22,7 +24,6 @@ export function Icon({
   return (
     <button
       className={"icon " + (active ? "chosen " : "") + className}
-      title={title}
       aria-label={title}
       {...props}
     >
@@ -68,6 +69,7 @@ export function Dialog({
   return (
     <dialog
       ref={ref}
+      aria-label={title}
       onCancel={close}
       onClick={(e) => {
         if (e.target === ref.current) close();
@@ -84,6 +86,32 @@ export function Dialog({
     </dialog>
   );
 }
+export function Range({
+  min,
+  max,
+  value,
+  ...props
+}: InputHTMLAttributes<HTMLInputElement> & {
+  min: number;
+  max: number;
+  value: number;
+}) {
+  const percent = max === min ? 0 : (100 * (value - min)) / (max - min);
+  return (
+    <input
+      {...props}
+      type="range"
+      min={min}
+      max={max}
+      value={value}
+      style={
+        {
+          "--progress": Math.max(0, Math.min(100, percent)) + "%",
+        } as CSSProperties
+      }
+    />
+  );
+}
 export function Slider({
   title,
   value,
@@ -92,7 +120,9 @@ export function Slider({
   step = 1,
   set,
   suffix = "",
+  disabled = false,
 }: {
+  disabled?: boolean;
   title: string;
   value: number;
   min?: number;
@@ -109,8 +139,8 @@ export function Slider({
         {Number(value.toFixed(2))}
         {suffix}
       </span>
-      <input
-        type="range"
+      <Range
+        disabled={disabled}
         min={min}
         max={max}
         step={step}
@@ -181,6 +211,7 @@ export function Colors({
           <button
             key={p}
             style={{ background: p }}
+            aria-label={p}
             title={p}
             onClick={() => set(p)}
           >
@@ -248,7 +279,9 @@ export function Options({
   items,
   value,
   set,
+  disabled = false,
 }: {
+  disabled?: boolean;
   items: string[];
   value: string;
   set: (s: string) => void;
@@ -258,6 +291,7 @@ export function Options({
       {items.map((k) => (
         <button
           key={k}
+          disabled={disabled}
           aria-pressed={k === value}
           className={k === value ? "picked" : ""}
           onClick={() => set(k)}

@@ -36,7 +36,7 @@ function Thumb({ t, ed, home }: { t: Template; ed: Editor; home: boolean }) {
           })
           .catch(() => previews.delete(name));
       },
-      { rootMargin: "260px" },
+      { root: ref.current?.closest(".home, .panel"), rootMargin: "260px" },
     );
     observer.observe(ref.current!);
     return () => {
@@ -49,10 +49,12 @@ function Thumb({ t, ed, home }: { t: Template; ed: Editor; home: boolean }) {
       ref={ref}
       className="thumb"
       aria-label={home ? "Create " + name : "Apply " + name + " to this page"}
-      title={name + " · " + w + " × " + h}
+      data-tip={t[2] + " · " + w + " × " + h}
       onClick={() => ed.run(() => ed.applyTemplate(t, home))}
     >
-      <span className={"artTile" + (w / h < 1.5 ? " insetTile" : "")}>
+      <span
+        className={"artTile" + (w / h < 1.5 || w / h > 1.9 ? " insetTile" : "")}
+      >
         {src && <img src={src} alt={name} />}
       </span>
       <span className="artCaption">
@@ -75,16 +77,7 @@ export function Gallery({
   K: (v: string) => void;
   home?: boolean;
 }) {
-  const categories = [
-    "All",
-    "Flowchart",
-    "Presentation",
-    "Social",
-    "Print",
-    "Planner",
-    "Poster",
-    "Music",
-  ];
+  const categories = ["All", ...new Set(templates.map((t) => t[1]))];
   const list = templates.filter(
     (t) =>
       (kind === "All" || t[1] === kind) &&
@@ -103,6 +96,7 @@ export function Gallery({
         {categories.map((s) => (
           <button
             key={s}
+            aria-pressed={kind === s}
             className={kind === s ? "chosen" : ""}
             onClick={() => K(s)}
           >

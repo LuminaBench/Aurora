@@ -234,14 +234,15 @@ async function changeWatermarks(
     );
   if (output) {
     await batch(files, ed.title);
-    return;
+    return changed === 1
+      ? "Marked PNG downloaded"
+      : changed + " marked PNGs downloaded";
   }
   await ed.restore({ ...before, pages });
   ed.commit(before);
-  ed.onInsert();
-  ed.toast(
+  return (
     (m ? "Watermark applied" : "Watermark removed") +
-      (all ? " · " + changed + " of " + pages.length + " pages" : ""),
+    (all ? " · " + changed + " of " + pages.length + " pages" : "")
   );
 }
 export function Watermark({ ed }: { ed: Editor }) {
@@ -253,6 +254,7 @@ export function Watermark({ ed }: { ed: Editor }) {
         ? defaultMark.text
         : "© " + ed.title.slice(0, 190),
   }));
+  const [status, report] = useState("");
   const [all, A] = useState(false),
     [output, O] = useState(false),
     [preview, P] = useState("");
@@ -282,7 +284,7 @@ export function Watermark({ ed }: { ed: Editor }) {
       } catch {
         if (live) {
           P("");
-          ed.toast("Could not preview this watermark.");
+          report("Could not preview this watermark.");
         }
       } finally {
         await sc?.dispose();
@@ -293,6 +295,23 @@ export function Watermark({ ed }: { ed: Editor }) {
       clearTimeout(timer);
     };
   }, [m, ed.page, valid]);
+  useEffect(() => {
+    if (!status) return;
+    const timer = window.setTimeout(() => report(""), 3100);
+    return () => clearTimeout(timer);
+  }, [status]);
+  useEffect(() => report(""), [ed.index, ed.projectKey]);
+  function apply(input: Mark | null) {
+    ed.run(async () => {
+      try {
+        report(await changeWatermarks(ed, input, all, output));
+      } catch (err) {
+        report(
+          err instanceof Error ? err.message : "Could not apply watermark.",
+        );
+      }
+    });
+  }
   function choose(tiled: boolean) {
     if (tiled === m.tiled) return;
     update({ tiled, angle: tiled ? -30 : 0, opacity: tiled ? 18 : 60 });
@@ -309,7 +328,7 @@ export function Watermark({ ed }: { ed: Editor }) {
         size: !m.logo && m.size === defaultMark.size ? 10 : m.size,
       });
     } catch {
-      ed.toast("Choose a PNG, JPEG or WebP logo.");
+      report("Choose a PNG, JPEG or WebP logo.");
     }
   }
   return (
@@ -432,50 +451,54 @@ export function Watermark({ ed }: { ed: Editor }) {
         value={m.angle}
         set={(angle) => update({ angle })}
       />
-      <div className="markOptions">
-        <label title="Applies to visible, unlocked pages">
-          <input
-            type="checkbox"
-            checked={all}
-            onChange={(e) => A(e.target.checked)}
-          />{" "}
-          All pages
-        </label>
-        <label>
-          <input
-            type="checkbox"
-            checked={output}
-            onChange={(e) => O(e.target.checked)}
-          />{" "}
-          Export only
-        </label>
-      </div>
-      <div className="row markApply">
-        <button
-          className="primary grow"
-          disabled={!valid}
-          onClick={() => ed.run(() => changeWatermarks(ed, m, all, output))}
-        >
-          {output
-            ? all
-              ? "Export marked PNGs"
-              : "Export marked PNG"
-            : original
-              ? "Update watermark"
-              : "Add watermark"}
-        </button>
-        <Icon
-          title="Reset settings"
-          icon={RotateCcw}
-          onClick={() => M(defaultMark)}
-        />
-        {!output && (original || all) && (
+      <div className="markFooter">
+        <div className="markOptions">
+          <label title="Applies to visible, unlocked pages">
+            <input
+              type="checkbox"
+              checked={all}
+              onChange={(e) => A(e.target.checked)}
+            />{" "}
+            All pages
+          </label>
+          <label data-tip="Download a marked copy and leave the design unchanged.">
+            <input
+              type="checkbox"
+              checked={output}
+              onChange={(e) => O(e.target.checked)}
+            />{" "}
+            Export only
+          </label>
+        </div>
+        <div className="row markApply">
+          <button
+            className="primary grow"
+            disabled={!valid}
+            onClick={() => apply(m)}
+          >
+            {output
+              ? all
+                ? "Export marked PNGs"
+                : "Export marked PNG"
+              : original
+                ? "Update watermark"
+                : "Add watermark"}
+          </button>
           <Icon
+            title="Reset settings"
+            icon={RotateCcw}
+            onClick={() => M(defaultMark)}
+          />
+          <Icon
+            disabled={output || (!original && !all)}
             title={all ? "Remove from all pages" : "Remove from current page"}
             icon={Trash2}
-            onClick={() => ed.run(() => changeWatermarks(ed, null, all))}
+            onClick={() => apply(null)}
           />
-        )}
+        </div>
+        <div className="markStatus" role="status">
+          {status || (!valid ? "Enter some text or upload a logo." : "")}
+        </div>
       </div>
     </div>
   );

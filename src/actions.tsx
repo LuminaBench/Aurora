@@ -8,7 +8,7 @@ import {
   Ellipse,
   ActiveSelection,
 } from "fabric";
-import { Editor, Layer } from "./editor";
+import { Editor, Layer, isComponent } from "./editor";
 import { Dialog, Options, Slider } from "./controls";
 import { checkpoint } from "./recovery";
 
@@ -134,22 +134,25 @@ export function Inspector({ ed }: { ed: Editor }) {
           </div>
         </>
       )}
-      {a instanceof Group && !(a instanceof ActiveSelection) && (
-        <>
-          <h3>Inside group</h3>
-          {a.getObjects().map((o: Layer, i) => (
-            <button
-              key={i}
-              onClick={() => {
-                ed.group();
-                ed.select([o]);
-              }}
-            >
-              {o.name || o.type} · Ungroup &amp; edit
-            </button>
-          ))}
-        </>
-      )}
+      {a &&
+        !isComponent(a) &&
+        a instanceof Group &&
+        !(a instanceof ActiveSelection) && (
+          <>
+            <h3>Inside group</h3>
+            {a.getObjects().map((o: Layer, i) => (
+              <button
+                key={i}
+                onClick={() => {
+                  ed.group();
+                  ed.select([o]);
+                }}
+              >
+                {o.name || o.type} · Ungroup &amp; edit
+              </button>
+            ))}
+          </>
+        )}
       {a instanceof IText && (
         <>
           <Slider
@@ -240,10 +243,11 @@ export function Inspector({ ed }: { ed: Editor }) {
 
 export function Recovery({ ed, close }: { ed: Editor; close: () => void }) {
   const [data, D] = useState<string>();
+  const [message, report] = useState("No recovery copy saved yet.");
   useEffect(() => {
     checkpoint("read")
       .then(D)
-      .catch(() => ed.toast("Browser storage unavailable"));
+      .catch(() => report("Browser storage unavailable"));
   }, []);
   return (
     <Dialog title="Local recovery" close={close}>
@@ -263,23 +267,27 @@ export function Recovery({ ed, close }: { ed: Editor; close: () => void }) {
         />{" "}
         Save a recovery copy in this browser
       </label>
-      {data && (
-        <>
-          <p>Recovery copy · {(new Blob([data]).size / 1e6).toFixed(2)} MB</p>
-          <button
-            className="primary"
-            onClick={() => {
-              close();
-              ed.run(async () => {
-                await ed.open(new File([data], "recovered.aurora"));
-                ed.mark();
-              });
-            }}
-          >
-            Restore copy
-          </button>
-        </>
-      )}
+      <p aria-live="polite">
+        {data
+          ? "Recovery copy · " +
+            (new Blob([data]).size / 1e6).toFixed(2) +
+            " MB"
+          : message}
+      </p>
+      <button
+        className="primary"
+        disabled={!data}
+        onClick={() => {
+          if (!data) return;
+          close();
+          ed.run(async () => {
+            await ed.open(new File([data], "recovered.aurora"));
+            ed.mark();
+          });
+        }}
+      >
+        Restore copy
+      </button>
       <button
         className="outline"
         onClick={() => {
@@ -287,7 +295,7 @@ export function Recovery({ ed, close }: { ed: Editor; close: () => void }) {
           ed.mark();
           checkpoint("clear").then(() => {
             D(undefined);
-            ed.toast("Recovery copy deleted");
+            report("Recovery copy deleted");
           });
         }}
       >

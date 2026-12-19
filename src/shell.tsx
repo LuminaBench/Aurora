@@ -30,6 +30,10 @@ export function Commands({
       [
         "Templates",
         "Images",
+        "Brand",
+        "Frames",
+        "Bulk create",
+        "Tables",
         "Text",
         "Elements",
         "Draw",
@@ -52,6 +56,7 @@ export function Commands({
       ed.guidesOn = !ed.guidesOn;
       ed.tick();
     },
+    "Layout guides": () => modal("Layout guides"),
     Download: () => modal("Download"),
     Resize: () => modal("Resize"),
     "Add page": () => ed.run(() => ed.changePage("add")),
@@ -72,10 +77,12 @@ export function Commands({
           "Copy selection as PNG": () => ed.copyImage(true),
           "Duplicate selection": () => ed.run(() => ed.duplicate()),
           "Delete selection": () => ed.remove(),
-          "Bring to front": () => {
-            ed.c.bringObjectToFront(ed.active!);
-            ed.commit();
-          },
+          "Bring to front": () => ed.reorder(2),
+          "Send to back": () => ed.reorder(-2),
+          "Copy style": () => ed.copyStyle(),
+          ...(ed.styleClipboard
+            ? { "Paste style": () => ed.run(() => ed.pasteStyle()) }
+            : {}),
         }
       : {}),
   });
@@ -84,12 +91,17 @@ export function Commands({
       "Templates",
       "Text",
       "Images",
+      "Brand",
+      "Frames",
+      "Bulk create",
+      "Tables",
       "Elements",
       "Draw",
       "Layers",
       "Charts",
       "Properties",
       "Watermark",
+      "Layout guides",
       "Resize",
       "Select all",
       "Paste in place",

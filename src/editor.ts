@@ -1,4 +1,6 @@
-import { pdfSize } from "./sizes";
+import { appearance } from "./appearance";
+import { readLayout, type Layout } from "./guides";
+import { exportDesign } from "./export";
 import { Chart, chart } from "./charts";
 import {
   newSuite,
@@ -10,11 +12,11 @@ import {
   type Link,
 } from "./project";
 import { checkpoint } from "./recovery";
+import { dragSnapping, type Modifiers } from "./snapping";
 import { StudioPen, erasePart, lasso, type Ink } from "./ink";
 import {
   Path,
   Canvas,
-  StaticCanvas,
   FabricObject,
   FabricImage,
   InteractiveFabricObject,
@@ -54,6 +56,11 @@ FabricObject.customProperties = [
   "role",
   "watermark",
   "sourceRole",
+  "photoFrame",
+  "tableData",
+  "dataField",
+  "photoLook",
+  "typeEffect",
 ];
 Object.assign(InteractiveFabricObject.ownDefaults, {
   cornerStyle: "circle",
@@ -69,6 +76,7 @@ Object.assign(IText.ownDefaults, { objectCaching: false });
 config.enableGLFiltering = false;
 config.NUM_FRACTION_DIGITS = 6;
 export type Page = {
+  layout?: Layout;
   id: string;
   hidden?: boolean;
   locked?: boolean;
@@ -92,6 +100,9 @@ export type Layer = FabricObject & {
   uid?: string;
   ink?: Ink;
   role?: string;
+  photoLook?: unknown;
+  typeEffect?: unknown;
+  dataField?: { key: string; width: number };
   watermark?: import("./watermark").Mark;
   sourceRole?: string;
   chart?: Chart;
@@ -99,6 +110,11 @@ export type Layer = FabricObject & {
   brushStroke?: boolean;
   symbol?: boolean;
 };
+export const isComponent = (o: Layer) =>
+  !!o.chart ||
+  o.role === "table" ||
+  o.role === "photo-frame" ||
+  o.role === "watermark";
 const blank = (w = 1600, h = 900): Page => ({
   id: uid(),
   w,
@@ -120,13 +136,15 @@ export function dataURL(file: Blob) {
     r.readAsDataURL(file);
   });
 }
-function usedFonts(json: any, set = new Set<string>()) {
+export function usedFonts(json: any, set = new Set<string>()) {
   if (json?.fontFamily) set.add(json.fontFamily);
   json?.objects?.forEach((o: any) => usedFonts(o, set));
   return [...set];
 }
 export const preload = (json: any) =>
   Promise.all(usedFonts(json).map(loadFont));
+export const canExportBitmap = (w: number, h: number, scale: number) =>
+  w * h * scale * scale <= 50000000 && Math.max(w, h) * scale <= 16384;
 const validSize = (n: number) => Number.isInteger(n) && n >= 16 && n <= 8192;
 function validate(data: any) {
   if (
@@ -175,6 +193,7 @@ function validate(data: any) {
         "layoutManager",
         "fit-content",
         "Grayscale",
+        "ColorMatrix",
         "RemoveColor",
         "Brightness",
         "Contrast",
@@ -236,14 +255,31 @@ export class Editor {
 
   revision = 0;
   recovery = false;
-  guidesOn = false;
+  private rulers = false;
+  get guidesOn() {
+    return this.rulers;
+  }
+  set guidesOn(show: boolean) {
+    this.rulers = show;
+    if (this.c.freeDrawingBrush instanceof StudioPen)
+      this.c.freeDrawingBrush.invalidateTargets();
+  }
   smoothing = 0.55;
-  straight = true;
+  straight = false;
+  snapping = true;
+  lineMode = false;
+  angleStep = 15;
+  private alignDrag: (keys: Modifiers) => void;
+  modifiers(keys: Modifiers) {
+    this.alignDrag(keys);
+    if (this.tool === "Draw" && this.c.freeDrawingBrush instanceof StudioPen)
+      this.c.freeDrawingBrush.modifiers(keys);
+  }
   partial = false;
 
   pinned: string[] = [];
   recent: string[] = [];
-  lastExport?: [string, number, boolean, boolean];
+  lastExport?: [string, number, boolean, string];
   private backupTimer = 0;
   private thumbTimer = 0;
   private mergeKey = "";
@@ -312,8 +348,21 @@ export class Editor {
   manual = false;
   tool = "Select";
   ink = "#000000";
-  thickness = 10;
   brush = "Pen";
+  private widths: Record<string, number> = {
+    Pen: 7,
+    Marker: 20,
+    Highlighter: 35,
+    Eraser: 28,
+    Pencil: 4,
+    Calligraphy: 22,
+  };
+  get thickness() {
+    return this.widths[this.tool === "Eraser" ? "Eraser" : this.brush];
+  }
+  set thickness(value: number) {
+    this.widths[this.tool === "Eraser" ? "Eraser" : this.brush] = value;
+  }
   guides: { x?: number; y?: number } = {};
   clipboard: Promise<FabricObject> | undefined;
   toast: (msg: string) => void = () => {};
@@ -328,6 +377,7 @@ export class Editor {
       selectionBorderColor: "#9272ff",
       backgroundColor: "#ffffff",
       enablePointerEvents: true,
+      targetFindTolerance: 2,
     }));
     lasso(this);
     c.on("object:added", ({ target }) => {
@@ -347,64 +397,49 @@ export class Editor {
       });
       this.commit();
     });
-    c.on("object:moving", ({ target, e }) => {
-      this.guides = {};
-      if (e.altKey) return;
-      const b = target.getBoundingRect(),
-        m = target.getCenterPoint();
-      const xs = [0, this.w / 2, this.w],
-        ys = [0, this.h / 2, this.h];
-      for (const obj of c.getObjects()) {
-        if (obj === target || obj.group || !obj.visible || !obj.selectable)
-          continue;
-        const box = obj.getBoundingRect();
-        xs.push(box.left, box.left + box.width / 2, box.left + box.width);
-        ys.push(box.top, box.top + box.height / 2, box.top + box.height);
-      }
-      const snap = (
-        axis: "x" | "y",
-        vals: number[],
-        start: number,
-        length: number,
-      ) => {
-        let best = 5 / this.zoom,
-          d = 0;
-        for (const v of vals)
-          for (const pos of [start, start + length / 2, start + length])
-            if (Math.abs(v - pos) < best) {
-              best = Math.abs(v - pos);
-              d = v - pos;
-              this.guides[axis] = v;
-            }
-        return d;
-      };
-      target.setPositionByOrigin(
-        new Point(
-          m.x + snap("x", xs, b.left, b.width),
-          m.y + snap("y", ys, b.top, b.height),
-        ),
-        "center",
-        "center",
-      );
-      this.tick();
-    });
+    this.alignDrag = dragSnapping(this);
     let erasing = false;
-    const erase = (p: Point, target?: FabricObject) => {
-      if (target && (target as Layer).brushStroke) {
-        if (this.partial && (target as Layer).ink) {
-          if (erasePart(this, target as Layer, p)) erasing = true;
-          return;
+    const erase = (p: Point) => {
+      const strokes = this.items.filter(
+        (o) => o.brushStroke && o.selectable && o.visible,
+      );
+      if (this.partial) {
+        for (const o of strokes) {
+          if (!o.ink) continue;
+          const b = o.getBoundingRect(),
+            r = this.thickness / 2;
+          if (
+            p.x < b.left - r ||
+            p.x > b.left + b.width + r ||
+            p.y < b.top - r ||
+            p.y > b.top + b.height + r
+          )
+            continue;
+          if (erasePart(this, o, p)) erasing = true;
         }
+      }
+      const { target } = c.searchPossibleTargets(
+        this.partial ? strokes.filter((o) => !o.ink) : strokes,
+        p,
+      );
+      if (target) {
         c.remove(target);
         erasing = true;
       }
     };
     c.on("mouse:down", (e) => {
-      if (this.tool === "Eraser") erase(e.scenePoint, e.target);
+      if (this.tool === "Eraser" && !(e.e as PointerEvent).button)
+        erase(e.scenePoint);
     });
     c.on("mouse:move", (e) => {
-      if (this.tool === "Eraser" && (e.e as PointerEvent).buttons)
-        erase(e.scenePoint, e.target);
+      if (this.tool === "Draw" && c.freeDrawingBrush instanceof StudioPen)
+        c.freeDrawingBrush.moveCursor(e.scenePoint, e.e);
+      if (this.tool === "Eraser" && (e.e as PointerEvent).buttons & 1)
+        erase(e.scenePoint);
+    });
+    c.on("mouse:out", () => {
+      if (this.tool === "Draw" && c.freeDrawingBrush instanceof StudioPen)
+        c.freeDrawingBrush.moveCursor();
     });
     c.on("mouse:up", () => {
       this.guides = {};
@@ -662,6 +697,7 @@ export class Editor {
       ...blank(w, h),
       id: this.page.id,
       hidden: this.page.hidden,
+      layout: this.page.layout,
       name: t[0],
     });
     for (const o of objects) {
@@ -726,13 +762,15 @@ export class Editor {
     return true;
   }
   setTool(tool: string) {
+    if (this.tool === "Draw" && this.c.freeDrawingBrush instanceof StudioPen)
+      this.c.freeDrawingBrush.cancel();
     this.tool = tool;
     const draw = tool === "Draw",
       erase = tool === "Eraser";
-    if (tool !== "Select") this.c.discardActiveObject();
+    if (tool !== "Select" && tool !== "Style") this.c.discardActiveObject();
     this.c.isDrawingMode = draw;
     this.c.selection = !erase && tool !== "Lasso";
-    this.c.skipTargetFind = draw || tool === "Lasso";
+    this.c.skipTargetFind = draw || erase || tool === "Lasso";
     this.c.defaultCursor = erase ? "crosshair" : "default";
     if (draw) {
       const brush = new StudioPen(this);
@@ -853,14 +891,33 @@ export class Editor {
     this.c.discardActiveObject();
     this.update({ selectable: !o.selectable, evented: !o.selectable }, o);
   }
-  reorder(o: Layer, dir: number) {
-    if (dir > 0) this.c.bringObjectForward(o);
-    else this.c.sendObjectBackwards(o);
-    this.commit();
+  reorder(dir: -2 | -1 | 1 | 2) {
+    const selection = new Set(this.c.getActiveObjects());
+    if (!selection.size || this.page.locked) return;
+    const layers = this.items.filter((o) => selection.has(o));
+    const initial = this.items;
+    this.c.discardActiveObject();
+    // Step across unselected neighbours only. A selection already at an
+    // edge must not reverse itself on another Forward or Backward click.
+    if (dir === 2) for (const o of layers) this.c.bringObjectToFront(o);
+    else if (dir === -2)
+      for (const o of [...layers].reverse()) this.c.sendObjectToBack(o);
+    else {
+      const order = initial.slice();
+      for (const o of dir === 1 ? [...layers].reverse() : layers) {
+        const i = order.indexOf(o),
+          j = i + dir;
+        if (!order[j] || selection.has(order[j])) continue;
+        this.c.moveObjectTo(o, j);
+        [order[i], order[j]] = [order[j], o];
+      }
+    }
+    this.select(layers);
+    if (this.items.some((o, i) => o !== initial[i])) this.commit();
   }
   group() {
     const a = this.active;
-    if (!(a instanceof Group)) return;
+    if (!a || isComponent(a) || !(a instanceof Group)) return;
     const objs = a.getObjects();
     this.c.discardActiveObject();
     if (a instanceof ActiveSelection) {
@@ -879,12 +936,34 @@ export class Editor {
   copy() {
     if (this.active) this.clipboard = this.active.clone();
   }
-  async paste(inPlace = false) {
+  styleClipboard?: ReturnType<typeof appearance>;
+  copyStyle(painter = false) {
+    if (!this.active || this.active instanceof ActiveSelection) return;
+    this.styleClipboard = appearance(this.active);
+    if (painter) this.setTool("Style");
+    this.toast(
+      painter
+        ? "Click a layer to apply the style · Esc to cancel"
+        : "Style copied",
+    );
+    this.tick();
+  }
+  async pasteStyle() {
+    const apply = this.styleClipboard,
+      targets = this.c.getActiveObjects();
+    if (this.page.locked || !apply || !targets.length) return;
+    this.c.discardActiveObject();
+    for (const o of targets) await apply(o);
+    this.select(targets);
+    this.commit();
+  }
+  async paste(inPlace = false, at?: Point) {
     const obj = await this.clipboard;
     if (!obj) return;
     const o = await obj.clone();
     this.c.discardActiveObject();
-    if (!inPlace) o.set({ left: o.left + 16, top: o.top + 16 });
+    if (at) o.setPositionByOrigin(at, "center", "center");
+    else if (!inPlace) o.set({ left: o.left + 16, top: o.top + 16 });
     if (o instanceof ActiveSelection) {
       o.canvas = this.c;
       o.forEachObject((x) => this.c.add(x));
@@ -898,7 +977,24 @@ export class Editor {
     this.copy();
     await this.paste();
   }
-  align(i: number) {
+  align(i: number, selection = false) {
+    if (selection && this.active instanceof ActiveSelection) {
+      const objects = this.c.getActiveObjects();
+      this.c.discardActiveObject();
+      const pos = i < 3 ? "left" : "top",
+        size = i < 3 ? "width" : "height";
+      const bounds = objects.map((o) => o.getBoundingRect());
+      const start = Math.min(...bounds.map((b) => b[pos])),
+        end = Math.max(...bounds.map((b) => b[pos] + b[size]));
+      objects.forEach((o, index) => {
+        const b = bounds[index];
+        o[pos] += start + ((end - start - b[size]) * (i % 3)) / 2 - b[pos];
+        o.setCoords();
+      });
+      this.select(objects);
+      this.commit();
+      return;
+    }
     const o = this.active;
     if (!o) return;
     const b = o.getBoundingRect();
@@ -965,6 +1061,24 @@ export class Editor {
       await registerFont(name, src);
 
     validate(raw);
+    // Older template illustrations were locked, transparent 1600 × 900 images.
+    // Newly locked artwork has per-pixel picking set, so keep that lock intact.
+    for (const page of raw.pages) {
+      for (const o of page.json.objects) {
+        if (
+          o.type === "Image" &&
+          o.name === "Illustration" &&
+          !o.backdrop &&
+          o.width === 1600 &&
+          o.height === 900 &&
+          o.selectable === false &&
+          o.evented === false &&
+          !o.perPixelTargetFind
+        ) {
+          o.selectable = o.evented = o.perPixelTargetFind = true;
+        }
+      }
+    }
     const prev = this.state;
     await this.restore(
       {
@@ -978,11 +1092,13 @@ export class Editor {
             json,
             name,
             speaker,
+            layout,
             link,
             deck,
             locked,
             hidden,
           }: Page) => ({
+            layout: readLayout(layout),
             locked: !!locked,
             hidden: !!hidden,
             id: typeof id === "string" ? id : uid(),
@@ -1053,86 +1169,11 @@ export class Editor {
     format: string,
     scale: number,
     transparent: boolean,
-    all: boolean,
+    scope: string,
   ) {
-    this.lastExport = [format, scale, transparent, all];
-    if (format === "SVG") {
-      const s = new StaticCanvas(undefined, { width: this.w, height: this.h });
-      await s.loadFromJSON(this.c.toObject());
-      if (transparent) {
-        s.backgroundColor = "";
-        s.remove(...s.getObjects().filter((o) => (o as Layer).backdrop));
-      }
-      const css = await Promise.all(
-        usedFonts(this.c.toObject()).map(async (family) => {
-          const src =
-            this.suite.fonts[family] ||
-            (await dataURL(
-              await (await fetch("./fonts/" + fonts[family])).blob(),
-            ));
-          return (
-            "@font-face{font-family:'" + family + "';src:url(" + src + ")}"
-          );
-        }),
-      );
-      const svg = s
-        .toSVG()
-        .replace("<defs>", () => "<defs><style>" + css.join("\n") + "</style>");
-      saveBlob(new Blob([svg], { type: "image/svg+xml" }), this.title + ".svg");
-      await s.dispose();
-      return;
-    }
-    if (
-      format !== "PDF" &&
-      (this.w * this.h * scale * scale > 50000000 ||
-        Math.max(this.w, this.h) * scale > 16384)
-    )
-      throw Error("Choose a smaller scale to export");
-    if (format === "PDF") {
-      const { jsPDF } = await import("jspdf");
-      if (all && this.pages.every((p) => p.hidden))
-        throw Error("Show a page to include it in the PDF");
-      let pdf: InstanceType<typeof jsPDF> | undefined;
-      for (const p of all ? this.pages.filter((p) => !p.hidden) : [this.page]) {
-        const { w, h } = p,
-          [pw, ph] = pdfSize(w, h),
-          orientation = w > h ? "landscape" : "portrait";
-        if (!pdf)
-          pdf = new jsPDF({
-            unit: "pt",
-            format: [pw, ph],
-            orientation,
-          });
-        else pdf.addPage([pw, ph], orientation);
-        const s = new StaticCanvas(undefined, {
-          width: w,
-          height: h,
-          enableRetinaScaling: false,
-        });
-        await preload(p.json);
-        await s.loadFromJSON(p.json);
-        s.renderAll();
-        pdf.addImage(
-          s.toDataURL({ format: "jpeg", quality: 0.98, multiplier: 1 }),
-          "JPEG",
-          0,
-          0,
-          pw,
-          ph,
-        );
-        await s.dispose();
-      }
-      pdf?.save(this.title + ".pdf");
-      return;
-    }
-    const blob = await new Promise<Blob>((ok, fail) =>
-      this.bitmap(scale, transparent).toBlob(
-        (b) => (b ? ok(b) : fail(Error("Image too large"))),
-        "image/" + (format === "JPG" ? "jpeg" : "png"),
-        0.97,
-      ),
-    );
-    saveBlob(blob, this.title + "." + format.toLowerCase());
+    this.capture(false);
+    await exportDesign(this, format, scale, transparent, scope);
+    this.lastExport = [format, scale, transparent, scope];
   }
 }
 export function gradient(
@@ -1162,7 +1203,9 @@ export function filterImage(
     new filters.Contrast({ contrast }),
     new filters.Saturation({ saturation }),
     new filters.Blur({ blur }),
-    ...o.filters.filter((f) => ["Grayscale", "RemoveColor"].includes(f.type)),
+    ...o.filters.filter((f) =>
+      ["Grayscale", "RemoveColor", "ColorMatrix"].includes(f.type),
+    ),
   ];
   o.applyFilters();
 }

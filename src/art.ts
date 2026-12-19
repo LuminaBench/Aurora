@@ -201,8 +201,7 @@ export function artwork(id: string) {
       c.fillStyle = "#f94a20";
       ellipse(c, 800, 588, 290);
       for (let i = 0; i < 20; i++) {
-        c.fillStyle = "#ffffff";
-        c.fillRect(0, 585 + i * 17, 1600, 4 + i * 0.78);
+        c.clearRect(0, 585 + i * 17, 1600, 4 + i * 0.78);
       }
       break;
     case "Bloom":
@@ -240,7 +239,8 @@ export function artwork(id: string) {
       break;
     case "Tide":
       for (let j = 0; j < 8; j++) {
-        c.fillStyle = j % 2 ? "#ffffff" : "#1853ce";
+        c.globalCompositeOperation = j % 2 ? "destination-out" : "source-over";
+        c.fillStyle = "#1853ce";
         c.beginPath();
         c.moveTo(0, 900);
         for (let i = 0; i <= 1600; i++)
@@ -263,14 +263,32 @@ export function artwork(id: string) {
         glow(c, rand() * 1600, rand() * 900, 200 + rand() * 640, colors[i % 4]);
     }
   }
-  if (!["Alpine", "Afterglow", "Sunday", "Haze"].includes(id))
-    return el.toDataURL();
-  const d = c.getImageData(0, 0, 1600, 900);
+  // Trim transparent margins so transform handles and guides follow the art.
+  const grain = ["Alpine", "Afterglow", "Sunday", "Haze"].includes(id);
+  const d = c.getImageData(0, 0, el.width, el.height);
+  let left = el.width,
+    top = el.height,
+    right = 0,
+    bottom = 0;
   for (let i = 0; i < d.data.length; i += 4) {
     if (!d.data[i + 3]) continue;
-    const n = (rand() - 0.5) * (id === "Afterglow" ? 17 : 26);
-    for (let j = 0; j < 3; j++) d.data[i + j] += n;
+    const x = (i / 4) % el.width,
+      y = Math.floor(i / 4 / el.width);
+    left = Math.min(left, x);
+    top = Math.min(top, y);
+    right = Math.max(right, x + 1);
+    bottom = Math.max(bottom, y + 1);
+    if (grain) {
+      const n = (rand() - 0.5) * (id === "Afterglow" ? 17 : 26);
+      for (let j = 0; j < 3; j++) d.data[i + j] += n;
+    }
   }
-  c.putImageData(d, 0, 0);
-  return el.toDataURL();
+  el.width = right - left;
+  el.height = bottom - top;
+  c.putImageData(d, -left, -top);
+  return {
+    src: el.toDataURL(),
+    left: (left + right) / 2,
+    top: (top + bottom) / 2,
+  };
 }

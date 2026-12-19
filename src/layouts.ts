@@ -1,5 +1,7 @@
 import { FabricObject, Rect, Path, IText, Circle } from "fabric";
 
+import { collection, buildCollection } from "./collection";
+
 export const layouts = [
   ["Product launch", "Flowchart", "Launch process", 1600, 900],
   ["Fieldwork", "Presentation", "Research report", 1920, 1080],
@@ -27,12 +29,11 @@ export const layouts = [
   ["Reading list", "Print", "A5 checklist", 1748, 2480],
   ["Winter talks", "Print", "A3 event poster", 3508, 4961],
 ] as const;
-export type Layout = (typeof layouts)[number];
+export type Layout = (typeof layouts)[number] | (typeof collection)[number];
 
 // Lay out objects in a 1600-unit design space, then scale to print or social dimensions.
-export function buildLayout(t: Layout) {
-  const [name, , , w] = t,
-    k = w / 1600,
+function layoutTools(w: number) {
+  const k = w / 1600,
     ink = "#000000",
     slate = "#506167",
     mint = "#c3edcd",
@@ -43,6 +44,7 @@ export function buildLayout(t: Layout) {
   function add(o: FabricObject, n: string) {
     o.set({
       name: n,
+      perPixelTargetFind: o instanceof Path || o instanceof Circle,
       strokeWidth: 0,
       left: o.left * k,
       top: o.top * k,
@@ -136,6 +138,47 @@ export function buildLayout(t: Layout) {
     rect(x, y, w, h, color, 19, "Step");
     text(label, x + w / 2, y + h / 2 - 20, 36, w - 32, ink, 680, "Inter", true);
   }
+  return {
+    k,
+    list,
+    ink,
+    slate,
+    mint,
+    lilac,
+    peach,
+    sky,
+    add,
+    rect,
+    text,
+    dot,
+    path,
+    arrow,
+    header,
+    node,
+  };
+}
+export type LayoutTools = ReturnType<typeof layoutTools>;
+export function buildLayout(t: Layout) {
+  const name = t[0];
+  const kit = layoutTools(t[3]);
+  const {
+    k,
+    list,
+    ink,
+    slate,
+    mint,
+    lilac,
+    peach,
+    sky,
+    add,
+    rect,
+    text,
+    dot,
+    path,
+    arrow,
+    header,
+    node,
+  } = kit;
   const colors = [sky, lilac, peach, mint];
   switch (name) {
     case "Design review":
@@ -187,6 +230,7 @@ export function buildLayout(t: Layout) {
             scaleX: k,
             scaleY: k,
             name: "Branch",
+            perPixelTargetFind: true,
           });
           list.push(branch);
           node(x, y, 380, label, colors[i], 156);
@@ -739,6 +783,8 @@ export function buildLayout(t: Layout) {
       );
       text("FRIDAY NIGHT", 800, 231, 54, 1360, "#220e53", 600, "Inter", true);
       break;
+    default:
+      buildCollection(name, kit);
   }
   return list;
 }

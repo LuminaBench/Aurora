@@ -10,19 +10,34 @@ A free, browser-based canvas for posts, diagrams and print designs. Start with a
 
 Choose a format on Home or use **Custom size** for any dimensions from 16 to 8,192 pixels per side. **All sizes** shows 22 presets including X posts, Instagram posts and stories, presentations, A3, A4, A5 and CVs. Use **Rotate** to swap orientation.
 
-All sizes and templates start with a white page. Search 30 editable templates, including decision trees, process maps, planners, posters and a CV. Choosing a template on Home starts a new project at its original size. Inside the editor, a template replaces the current page and fits its dimensions. Undo restores the previous design.
+All sizes and templates start with a white page. Search 52 editable templates, including a studio invoice, a podcast cover, a wedding invitation, a timetable, a storyboard and a business card. Select an illustration directly on the canvas to move, resize or delete it. Choosing a template on Home starts a new project at its original size. Inside the editor, a template replaces the current page and fits its dimensions. Undo restores the previous design.
 
-- **Pages** are stacked vertically. Use the controls above each page to name, move, lock, duplicate, insert or delete it. The eye excludes a page from multi-page PDFs. Open **Pages** at the bottom to jump between thumbnails or drag them into order.
+- **Pages** are stacked vertically. Use the controls above each page to name, move, lock, duplicate, insert or delete it. The eye excludes a page from multi-page downloads. Open **Pages** at the bottom to jump between thumbnails or drag them into order.
 - **Elements** includes 300 shapes and 2,198 vector icons. Choose **Solid** or **Hollow**, then use the slider beside them for outline width. Browse icons by topic or search the full collection. Adjust the stroke weight before inserting. Shapes and icons start in black.
 - **Text** has 236 bundled font families, mostly for Latin scripts. Double-click to edit text. **Images** supports local files, clipboard paste, cropping, masks and adjustments.
-- **Draw** starts with black ink. Choose a pen, pencil, marker, highlighter or calligraphy brush. Hold **Shift** for a line from the start of the stroke. Use partial erase to split a new stroke or lasso to select several objects.
+- **Draw** starts with black ink. Choose a pen, pencil, marker, highlighter or calligraphy brush. Each brush remembers its width. In **Freehand**, hold **Shift** to preview a straight line and release it before lifting the pen to recover the curve. Choose **Free**, **15°** or **45°** for line angles. In **Line**, hold **Shift** to temporarily draw without snapping. **Alt** bypasses snapping in either mode. Use partial erase to split a stroke or lasso to select several objects.
+- **Snap to guides** in the footer aligns moving layers and line endpoints to nearby edges and centres. Hold **Shift** during a drag to reverse the setting or **Alt** to bypass guides. Hover over controls for a short explanation or keyboard shortcut.
 - **Charts** includes 33 chart types with white backgrounds. Choose a preview or **Start with data**. Paste up to 32 rows into a table cell to replace the table. Use a label column and up to three numeric series, with an optional header. Scatter and bubble plots use numeric coordinates. Radar and rose charts take 3–16 rows and radial bars take up to 14. Use **Update chart** to apply changes.
-- **Resize** scales a page to fit, fills the new dimensions or changes only the canvas.
+- **Resize** lets you search presets, lock the aspect ratio, swap dimensions and preview the result. Choose **Fit** to keep everything visible, **Fill** to cover the page or **Canvas only** to leave layer sizes unchanged.
 - **Watermark** accepts text or a local PNG, JPEG or WebP logo. Choose **Single** to place one mark at any of nine positions. Choose **Repeat** for a diagonal pattern, then adjust spacing, angle and staggered rows. Check the preview and apply the mark as an editable layer. **All pages** skips hidden and locked pages. **Export only** downloads a marked PNG or a ZIP of PNGs and leaves the project untouched.
+
+## More design tools
+
+- **File → Layout guides** sets columns, rows, margins and gutters. Press **Shift + R** to show or hide the rulers. Drag from a ruler to place a guide. Move it by its handle or drag outside the paper to remove it.
+- **Right-click** an overlapping layer and choose **Select behind** to reach the next one. Use **Position** to align multiple layers and distribute spacing. **Copy style** in the toolbar applies formatting to the next layer clicked. The keyboard shortcuts are **⌥⌘C** and **⌥⌘V**, or **Ctrl + Alt + C** and **Ctrl + Alt + V**.
+- **Brand** saves colours, heading, subheading and body styles, and logos in the project. Use **Save brand kit** and **Import brand kit** to move them between designs.
+- **Frames** has 12 shapes and eight collage layouts. Drop a photo onto a frame, or choose several files to fill empty cells together. Adjust the crop, focus and filter strength. **Edit image** also offers filters on regular images. Select a text box and open **Effects** for outlines, lift, shadow, glow or highlights.
+- **Elements → Tables** accepts pasted spreadsheet cells up to 24 rows by 12 columns. Use **Edit table** to change the values and colours after insertion.
+
+## Create a batch
+
+Choose **Batch → Assembly pass** on Home, then **Bulk create → Example → Generate 4 pages**. Use **Download batch (4)** to export only the new pages. The original stays editable. One undo removes the batch.
+
+On any page, open **File → Bulk create**. Paste CSV or TSV, or choose a local file. Map a whole text layer to a column, or type a placeholder such as `Hello {{Name}}` in the design and use a matching column header. Check the preview before generating. Batches can use up to 200 rows and 40 columns, with a maximum of 500 pages per project.
 
 ## Save, copy and export
 
-Click **Copy image** to put a PNG on a compatible clipboard. **Download** offers PNG, JPG, SVG and rasterised PDF. PNG and SVG can have transparent backgrounds. Paper presets use their physical page sizes in PDF. Hide pages to leave them out of a multi-page PDF. Current-page exports still include the selected page.
+Click **Copy image** to put a PNG on a compatible clipboard. **Download** offers PNG, JPG, SVG and rasterised PDF. PNG and SVG can have transparent backgrounds. Paper presets use their physical page sizes in PDF. Choose the current page, all visible pages or a range such as `1, 3-5`. Multiple PNG, JPG or SVG pages download together as a ZIP. Ranges skip hidden pages. A current-page export includes the selected page even when hidden.
 
 **File → Save project** downloads an editable `.aurora` file. Open it from Home or the File menu. The Aurora logo returns to Home, where **Resume** goes back to the current design. Save before closing the tab or starting another project.
 
@@ -64,6 +79,8 @@ The optional MCP server runs locally. The public website works independently. Yo
 The local editor needs the server to stay running. Save your work before closing it. Rebuild after updating the checkout and restart the client to load new tools. Remove the Codex registration with `codex mcp remove aurora`.
 
 ## Development
+
+See the [design editor research and scope](docs/design-editor.md) for current workflows and limitations. The [design and video roadmap](docs/editor-roadmap.md) covers proposed work and verification. The current release edits still designs.
 
 ```sh
 npx playwright install chromium

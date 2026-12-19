@@ -1,5 +1,21 @@
 import { defineConfig } from "vite";
 
 export default defineConfig({
-  build: { license: { fileName: "THIRD-PARTY.md" } },
+  build: {
+    license: { fileName: "THIRD-PARTY.md" },
+    rollupOptions: {
+      output: {
+        // Keep the canvas engine and UI runtime cacheable across editor changes.
+        manualChunks(id) {
+          if (id.includes("/node_modules/fabric/")) return "canvas";
+          if (
+            /\/node_modules\/(react|react-dom|scheduler|lucide-react)\//.test(
+              id,
+            )
+          )
+            return "ui";
+        },
+      },
+    },
+  },
 });
